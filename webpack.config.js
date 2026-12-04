@@ -15,6 +15,7 @@ module.exports = {
 		dashboard: path.resolve( __dirname, 'src/js/dashboard.tsx' ),
 		panel: path.resolve( __dirname, 'src/js/panel.tsx' ),
 		'pixel-events': path.resolve( __dirname, 'src/js/pixel-events.ts' ),
+		popup: path.resolve( __dirname, 'src/js/popup.ts' ),
 	},
 	resolve: {
 		...defaultConfig.resolve,
