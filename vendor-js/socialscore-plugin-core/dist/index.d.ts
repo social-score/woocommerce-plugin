@@ -14,6 +14,6 @@ export type { ConnectScreenProps } from './screens/ConnectScreen.js';
 export { ProfileView } from './screens/ProfileView.js';
 export type { ProfileViewProps } from './screens/ProfileView.js';
 export { SettingsScreen } from './screens/SettingsScreen.js';
-export { StoreDashboard } from './screens/StoreDashboard.js';
+export { AudienceTab, ChecksTab, ManagerTab, OrdersTab, OverviewTab, ProfilesTab, SegmentsTab, StoreDashboard, TrafficTab, } from './screens/StoreDashboard.js';
 export type { DashboardTab, StoreDashboardProps } from './screens/StoreDashboard.js';
 export type * from './types/index.js';

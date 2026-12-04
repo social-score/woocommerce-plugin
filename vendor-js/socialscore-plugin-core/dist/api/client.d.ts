@@ -1,5 +1,6 @@
+import type { AudienceSection, ManagerPayload } from '@socialscore/ui';
 import type { PluginHost } from '../host.js';
-import type { BatchResult, CheckResult, CheckSubject, CostEstimate, CustomerExport, CustomerInput, HookCreated, HookInput, OrderInput, Page, PixelState, CheckedCustomer, Profile, RedactCustomerResult, RowId, SegmentSummary, SessionAnswer, StoreOverview, StoreSettingsResponse, TriggerSettings, UninstallResult } from '../types/index.js';
+import type { BatchResult, CheckResult, CheckSubject, CostEstimate, CustomerExport, CustomerPage, CustomerInput, HookCreated, HookInput, OrderInput, PeriodParams, PixelOrdersBlock, PixelState, Profile, RedactCustomerResult, RowId, SegmentSummary, SessionAnswer, StoreOverview, StoreSettingsResponse, TriggerSettings, UninstallResult } from '../types/index.js';
 /**
  * `external_id` to SocialScore id of the rows a batch stored. Keep it: an `order.created` event carries
  * our `order_id`, not the shop's order id.
@@ -44,7 +45,13 @@ export declare class ApiClient {
     /** Main role only: another member's key gets 403 `permission_required`. */
     setPixel(enabled: boolean): Promise<PixelState>;
     getOverview(): Promise<StoreOverview>;
-    listCheckedCustomers(page: number, pageSize: number): Promise<Page<CheckedCustomer>>;
+    listCheckedCustomers(page: number, pageSize: number): Promise<CustomerPage>;
+    /** C5: the Manager dashboard of the store for one period. Snake_case as sent; `ManagerDashboard` reads it as is. */
+    getManager(params: PeriodParams): Promise<ManagerPayload>;
+    /** C3: orders of the period, from the Pixel and the store's order sync. Accepts the plain block or `{ block }`. */
+    getPixelOrders(params: PeriodParams): Promise<PixelOrdersBlock>;
+    /** C6: audience numbers of the company. On the free plan `sample` is true and every number is a made-up teaser. */
+    getAudienceSummary(params: PeriodParams): Promise<AudienceSection>;
     /** Ready segments with a size band. A store key may read them; it never writes. */
     listSegments(): Promise<SegmentSummary[]>;
     /** What SocialScore holds for one customer. 404 `customer_not_found` when the store has none. */
