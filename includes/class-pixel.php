@@ -126,6 +126,18 @@ class Pixel {
 	}
 
 	/**
+	 * The checkout reference already in this shopper's session, or empty. It is never made here, so reading it leaves no
+	 * trace for a visitor who has not reached the checkout.
+	 *
+	 * @return string
+	 */
+	public static function session_ref() {
+		$session = function_exists( 'WC' ) ? WC()->session : null;
+		$ref     = $session ? $session->get( self::SESSION_REF ) : null;
+		return is_string( $ref ) && 1 === preg_match( self::REF_PATTERN, $ref ) ? $ref : '';
+	}
+
+	/**
 	 * Classic checkout: the reference as a hidden field of the form, only while the Pixel is on and the cart has items.
 	 *
 	 * @return void

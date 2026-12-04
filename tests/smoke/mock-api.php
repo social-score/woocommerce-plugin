@@ -119,8 +119,8 @@ if ( false !== strpos( $path, '/stores/st_gone/' ) ) {
 		)
 	);
 } elseif ( preg_match( '#/stores/[^/]+/popups/decide$#', $path ) ) {
-	// An offer for any shopper with a session while the flag file exists.
-	if ( file_exists( '/shared/popup-on' ) && ! empty( $json['session_id'] ) ) {
+	// An offer for any shopper with a cart token while the flag file exists.
+	if ( file_exists( '/shared/popup-on' ) && ! empty( $json['cart_token'] ) ) {
 		echo json_encode(
 			array(
 				'show'  => true,

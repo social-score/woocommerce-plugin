@@ -19,7 +19,7 @@ export function setupPopup(root: HTMLElement): void {
 		const body = JSON.stringify({
 			popup_id: data.popupId ?? '',
 			type,
-			session_id: data.sessionId ?? '',
+			cart_token: data.cartToken ?? '',
 			customer_id: data.customerId ?? '',
 			exp: data.exp ?? '',
 			sig: (type === 'shown' ? data.sigShown : type === 'dismissed' ? data.sigDismissed : data.sigOptedOut) ?? '',

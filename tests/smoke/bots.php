@@ -1002,13 +1002,17 @@ foreach ( (array) wp_remote_retrieve_header( $shop, 'set-cookie' ) as $line ) {
 	$jar[] = trim( explode( ';', (string) $line )[0] );
 }
 ss_assert( 1 === count( preg_grep( '/^wp_woocommerce_session_/', $jar ) ), 'the shopper got a WooCommerce session cookie (' . count( $jar ) . ' cookies)' );
+// The guest is known by the checkout reference (the cart token of the order sync): the checkout page makes it.
+$checkout_page = wp_remote_retrieve_body( wp_remote_get( wc_get_checkout_url(), array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers + array( 'Cookie' => implode( '; ', $jar ) ) ) ) );
+ss_assert( 1 === preg_match( '/name="ss_checkout_ref" value="([0-9a-f-]{36})"/', $checkout_page, $m_ref ), 'the checkout page of the guest makes the checkout reference' );
 $page_args = array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers + array( 'Cookie' => implode( '; ', $jar ) ) );
 $popup_page = wp_remote_retrieve_body( wp_remote_get( $shop_url, $page_args ) );
 ss_assert( false !== strpos( $popup_page, 'id="socialscore-popup"' ) && false !== strpos( $popup_page, 'role="dialog"' ) && false !== strpos( $popup_page, 'Smoke offer' ) && false !== strpos( $popup_page, 'SMOKE10' ), 'the popup markup renders on the shop page for a session with a matching decide answer' );
+ss_assert( false !== strpos( $popup_page, 'data-cart-token="' . $m_ref[1] . '"' ) && false === strpos( $popup_page, 'data-session-id' ), 'the popup is bound to the cart token of the guest, not to a WooCommerce customer id' );
 ss_assert( 1 === preg_match( '/data-exp="\d+"/', $popup_page ) && 1 === preg_match( '/data-sig-shown="[a-f0-9]{64}"/', $popup_page ) && false === strpos( $popup_page, 'sk_mock' ), 'the popup carries expiring per-event signatures and never the key' );
 preg_match( '/data-event-url="([^"]+)"/', $popup_page, $m_url );
 preg_match( '/data-popup-id="([^"]+)"/', $popup_page, $m_id );
-preg_match( '/data-session-id="([^"]*)"/', $popup_page, $m_sid );
+preg_match( '/data-cart-token="([^"]*)"/', $popup_page, $m_sid );
 preg_match( '/data-exp="(\d+)"/', $popup_page, $m_exp );
 preg_match( '/data-sig-dismissed="([a-f0-9]{64})"/', $popup_page, $m_sig );
 $post_event = function ( $type, $sig, $exp ) use ( $m_url, $m_id, $m_sid ) {
@@ -1021,7 +1025,7 @@ $post_event = function ( $type, $sig, $exp ) use ( $m_url, $m_id, $m_sid ) {
 				array(
 					'popup_id'    => $m_id[1],
 					'type'        => $type,
-					'session_id'  => $m_sid[1],
+					'cart_token'  => $m_sid[1],
 					'customer_id' => '',
 					'exp'         => $exp,
 					'sig'         => $sig,

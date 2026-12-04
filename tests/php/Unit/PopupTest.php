@@ -2,6 +2,7 @@
 namespace SocialScore\Tests\Unit;
 
 use Brain\Monkey\Functions;
+use SocialScore\Pixel;
 use SocialScore\Popup;
 use SocialScore\Tests\TestCase;
 
@@ -19,14 +20,6 @@ class PopupTest extends TestCase {
 		$this->connect_store();
 		$this->session = new class() {
 			public $data = array();
-			public $id   = 'sess-123';
-			public $has  = true;
-			public function has_session() {
-				return $this->has;
-			}
-			public function get_customer_id() {
-				return $this->id;
-			}
 			public function get( $k ) {
 				return $this->data[ $k ] ?? null;
 			}
@@ -34,6 +27,7 @@ class PopupTest extends TestCase {
 				$this->data[ $k ] = $v;
 			}
 		};
+		$this->session->data[ Pixel::SESSION_REF ] = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 		$this->cart    = new class() {
 			public function get_cart_contents_total() {
 				return '59.90';
@@ -111,7 +105,7 @@ class PopupTest extends TestCase {
 
 	// Decide -------------------------------------------------------------------------------------------------------
 
-	public function test_decide_is_asked_on_the_server_with_the_session_and_the_cart_value() {
+	public function test_a_guest_with_a_cart_token_is_asked_by_that_token_and_never_by_a_session_id() {
 		$this->decide_answer(
 			array(
 				'show'  => true,
@@ -125,28 +119,58 @@ class PopupTest extends TestCase {
 		$this->assertSame( 'sk_test_secret_key', $this->http[0]['args']['headers']['X-API-KEY'], 'the key stays on the server' );
 		$this->assertSame(
 			array(
-				'session_id' => 'sess-123',
+				'cart_token' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 				'cart_value' => 59.9,
+			),
+			$this->last_body()
+		);
+		$this->assertArrayNotHasKey( 'session_id', $this->last_body() );
+	}
+
+	public function test_a_logged_in_customer_is_sent_by_the_id_the_sync_uses() {
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'wp_get_current_user' )->justReturn( (object) array( 'ID' => 7, 'user_email' => 'a@b.bg' ) );
+		unset( $this->session->data[ Pixel::SESSION_REF ] );
+		$this->decide_answer( array( 'show' => false ) );
+		$this->render();
+		$this->assertSame(
+			array(
+				'customer_external_id' => '7',
+				'cart_value'           => 59.9,
 			),
 			$this->last_body()
 		);
 	}
 
-	public function test_a_logged_in_customer_is_sent_by_the_id_the_sync_uses() {
+	public function test_a_logged_in_customer_with_a_cart_token_sends_both() {
 		Functions\when( 'is_user_logged_in' )->justReturn( true );
 		Functions\when( 'wp_get_current_user' )->justReturn( (object) array( 'ID' => 7, 'user_email' => 'a@b.bg' ) );
 		$this->decide_answer( array( 'show' => false ) );
 		$this->render();
 		$body = $this->last_body();
 		$this->assertSame( '7', $body['customer_external_id'] );
-		$this->assertSame( 'sess-123', $body['session_id'] );
+		$this->assertSame( 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', $body['cart_token'] );
+		$this->assertArrayNotHasKey( 'session_id', $body );
 	}
 
-	public function test_nothing_is_asked_without_a_session_or_account() {
-		$this->session->has = false;
+	public function test_nothing_is_asked_without_a_cart_token_or_account() {
+		unset( $this->session->data[ Pixel::SESSION_REF ] );
 		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
 		$this->assertSame( '', $this->render() );
 		$this->assertSame( array(), $this->http );
+	}
+
+	public function test_nothing_is_asked_when_the_cart_token_is_not_a_checkout_reference() {
+		$this->session->data[ Pixel::SESSION_REF ] = '12345';
+		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
+		$this->assertSame( '', $this->render() );
+		$this->assertSame( array(), $this->http );
+	}
+
+	public function test_reading_the_cart_token_does_not_make_one() {
+		unset( $this->session->data[ Pixel::SESSION_REF ] );
+		$this->render();
+		$this->assertArrayNotHasKey( Pixel::SESSION_REF, $this->session->data );
 	}
 
 	public function test_nothing_is_asked_in_the_admin_for_the_merchant_or_when_not_connected() {
@@ -224,13 +248,13 @@ class PopupTest extends TestCase {
 		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
 		$html = $this->render();
 		$this->assertStringContainsString( 'data-popup-id="17"', $html );
-		$this->assertStringContainsString( 'data-session-id="sess-123"', $html );
+		$this->assertStringContainsString( 'data-cart-token="aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa"', $html );
 		$this->assertStringContainsString( 'data-event-url="https://shop.test/wp-json/socialscore/v1/popup/event"', $html );
 		$this->assertSame( 1, preg_match( '/data-exp="(\d+)"/', $html, $m ) );
 		$exp = (int) $m[1];
 		$this->assertEqualsWithDelta( time() + Popup::EVENT_TTL, $exp, 5, 'the signatures run out in 30 minutes' );
 		foreach ( array( 'shown' => 'shown', 'dismissed' => 'dismissed', 'opted_out' => 'opted-out' ) as $event => $attr ) {
-			$this->assertStringContainsString( 'data-sig-' . $attr . '="' . Popup::sign( '17', 'sess-123', '', $event, $exp ) . '"', $html );
+			$this->assertStringContainsString( 'data-sig-' . $attr . '="' . Popup::sign( '17', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '', $event, $exp ) . '"', $html );
 		}
 		$this->assertStringNotContainsString( 'sk_test_secret_key', $html );
 	}
@@ -265,12 +289,12 @@ class PopupTest extends TestCase {
 		$p = $over + array(
 			'popup_id'    => '17',
 			'type'        => $type,
-			'session_id'  => 'sess-123',
+			'cart_token'  => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 			'customer_id' => '',
 			'exp'         => time() + 600,
 		);
 		if ( ! isset( $p['sig'] ) ) {
-			$p['sig'] = Popup::sign( $p['popup_id'], $p['session_id'], $p['customer_id'], $type, $p['exp'] );
+			$p['sig'] = Popup::sign( $p['popup_id'], $p['cart_token'], $p['customer_id'], $type, $p['exp'] );
 		}
 		return $p;
 	}
@@ -288,7 +312,7 @@ class PopupTest extends TestCase {
 		$this->assertSame(
 			array(
 				'type'       => $type,
-				'session_id' => 'sess-123',
+				'cart_token' => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 			),
 			$this->last_body()
 		);
@@ -304,16 +328,16 @@ class PopupTest extends TestCase {
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'redeemed' ) ) ), 'redeemed is reported by the server only' );
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'sig' => 'x' ) ) ) ) );
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'sig' => '' ) ) ) ) );
-		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '18', 'exp' => $e, 'sig' => Popup::sign( '17', 'sess-123', '', 'shown', $e ) ) ) ) ), 'the signature is for popup 17' );
-		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'session_id' => 'sess-999', 'exp' => $e, 'sig' => Popup::sign( '17', 'sess-123', '', 'shown', $e ) ) ) ) ), 'and for this shopper' );
-		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '../x', 'sig' => Popup::sign( '../x', 'sess-123', '', 'shown', $e ), 'exp' => $e ) ) ) ) );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '18', 'exp' => $e, 'sig' => Popup::sign( '17', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '', 'shown', $e ) ) ) ) ), 'the signature is for popup 17' );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'cart_token' => 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb', 'exp' => $e, 'sig' => Popup::sign( '17', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '', 'shown', $e ) ) ) ) ), 'and for this shopper' );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '../x', 'sig' => Popup::sign( '../x', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '', 'shown', $e ), 'exp' => $e ) ) ) ) );
 		$this->assertSame( array(), $this->http );
 	}
 
 	public function test_a_signature_is_for_one_kind_of_event_and_runs_out() {
 		$popup = new Popup();
 		$exp   = time() + 600;
-		$shown = Popup::sign( '17', 'sess-123', '', 'shown', $exp );
+		$shown = Popup::sign( '17', 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', '', 'shown', $exp );
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'opted_out', array( 'sig' => $shown, 'exp' => $exp ) ) ) ), 'the shown signature cannot opt the shopper out' );
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'sig' => $shown, 'exp' => $exp + 1 ) ) ) ), 'the time cannot be moved' );
 		$past = time() - 5;
@@ -330,7 +354,7 @@ class PopupTest extends TestCase {
 		$this->assertCount( 1, $this->http, 'a replayed shown is not sent again' );
 		$popup->handle_event( $this->event( $this->signed( 'dismissed' ) ) );
 		$this->assertCount( 2, $this->http, 'another kind is its own event' );
-		$popup->handle_event( $this->event( $this->signed( 'shown', array( 'session_id' => 'sess-9' ) ) ) );
+		$popup->handle_event( $this->event( $this->signed( 'shown', array( 'cart_token' => 'cccccccc-cccc-4ccc-8ccc-cccccccccccc' ) ) ) );
 		$this->assertCount( 3, $this->http, 'and another shopper' );
 	}
 
@@ -351,7 +375,7 @@ class PopupTest extends TestCase {
 		$res = $popup->handle_event( $this->event( $this->signed( 'dismissed' ) ) );
 		$this->assertSame( 429, $res->status );
 		$this->assertCount( 1, $this->http, 'nothing more went to SocialScore' );
-		$other = $popup->handle_event( $this->event( $this->signed( 'dismissed', array( 'session_id' => 'sess-other' ) ) ) );
+		$other = $popup->handle_event( $this->event( $this->signed( 'dismissed', array( 'cart_token' => 'dddddddd-dddd-4ddd-8ddd-dddddddddddd' ) ) ) );
 		$this->assertSame( 200, $other->status, 'another session is not throttled' );
 	}
 
@@ -384,7 +408,7 @@ class PopupTest extends TestCase {
 		$this->session->data[ Popup::SESSION_KEY ] = array(
 			'id'          => '17',
 			'code'        => 'THANKS10',
-			'session_id'  => 'sess-123',
+			'cart_token'  => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 			'customer_id' => '',
 		);
 	}
@@ -404,7 +428,7 @@ class PopupTest extends TestCase {
 		$this->assertSame(
 			array(
 				'type'                 => 'redeemed',
-				'session_id'           => 'sess-123',
+				'cart_token'           => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa',
 				'customer_external_id' => 'guest-' . sha1( 'a@b.bg' ),
 			),
 			$this->last_body()

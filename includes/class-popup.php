@@ -59,9 +59,10 @@ class Popup {
 	}
 
 	/**
-	 * Who the shopper is for SocialScore: the logged-in customer, the WooCommerce session, or nobody.
+	 * Who the shopper is for SocialScore: the logged-in customer, the cart token (the checkout reference the order sync
+	 * sends as cart_token), or nobody. No Pixel session id is known on the server, so none is sent.
 	 *
-	 * @return array{session_id?:string,customer_external_id?:string}
+	 * @return array{cart_token?:string,customer_external_id?:string}
 	 */
 	public static function visitor() {
 		$out = array();
@@ -71,12 +72,9 @@ class Popup {
 				$out['customer_external_id'] = Mapper::customer_external_id( $user->ID, $user->user_email );
 			}
 		}
-		$session = function_exists( 'WC' ) ? WC()->session : null;
-		if ( $session && method_exists( $session, 'has_session' ) && $session->has_session() ) {
-			$id = (string) $session->get_customer_id();
-			if ( '' !== $id && '0' !== $id ) {
-				$out['session_id'] = $id;
-			}
+		$token = Pixel::session_ref();
+		if ( '' !== $token ) {
+			$out['cart_token'] = $token;
 		}
 		return $out;
 	}
@@ -108,14 +106,14 @@ class Popup {
 	 * Signature of one event: the popup, the shopper it was shown to, the kind of event and the time it runs out.
 	 *
 	 * @param string $popup_id    Popup id.
-	 * @param string $session_id  Session id or empty.
+	 * @param string $cart_token  Cart token or empty.
 	 * @param string $customer_id Customer external id or empty.
 	 * @param string $event       shown, dismissed or opted_out.
 	 * @param int    $exp         Unix time after which the signature is refused.
 	 * @return string
 	 */
-	public static function sign( $popup_id, $session_id, $customer_id, $event, $exp ) {
-		return hash_hmac( 'sha256', $popup_id . '|' . $session_id . '|' . $customer_id . '|' . $event . '|' . (int) $exp, wp_salt( 'auth' ) );
+	public static function sign( $popup_id, $cart_token, $customer_id, $event, $exp ) {
+		return hash_hmac( 'sha256', $popup_id . '|' . $cart_token . '|' . $customer_id . '|' . $event . '|' . (int) $exp, wp_salt( 'auth' ) );
 	}
 
 	/**
@@ -129,7 +127,7 @@ class Popup {
 			return null;
 		}
 		$cart = self::cart_value();
-		$key  = self::cache_key( $visitor['session_id'] ?? '', $visitor['customer_external_id'] ?? '' );
+		$key  = self::cache_key( $visitor['cart_token'] ?? '', $visitor['customer_external_id'] ?? '' );
 		$hit  = get_transient( $key );
 		// The answer depends on the cart, so a cached one counts only for the same cart value.
 		if ( is_array( $hit ) && isset( $hit['cart'] ) && abs( (float) $hit['cart'] - $cart ) < 0.005 ) {
@@ -154,12 +152,12 @@ class Popup {
 	/**
 	 * Cache key of one shopper's decision.
 	 *
-	 * @param string $session_id  Session id or empty.
+	 * @param string $cart_token  Cart token or empty.
 	 * @param string $customer_id Customer external id or empty.
 	 * @return string
 	 */
-	private static function cache_key( $session_id, $customer_id ) {
-		return self::CACHE_PREFIX . md5( Connection::store_id() . '|' . $session_id . '|' . $customer_id );
+	private static function cache_key( $cart_token, $customer_id ) {
+		return self::CACHE_PREFIX . md5( Connection::store_id() . '|' . $cart_token . '|' . $customer_id );
 	}
 
 	/**
@@ -198,19 +196,19 @@ class Popup {
 	 * @return string Escaped markup.
 	 */
 	public static function markup( array $popup, array $visitor ) {
-		$session_id  = $visitor['session_id'] ?? '';
+		$cart_token  = $visitor['cart_token'] ?? '';
 		$customer_id = $visitor['customer_external_id'] ?? '';
 		$exp         = time() + self::EVENT_TTL;
 		$html        = sprintf(
-			'<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="%1$s" data-popup-id="%2$s" data-session-id="%3$s" data-customer-id="%4$s" data-exp="%5$d" data-sig-shown="%6$s" data-sig-dismissed="%7$s" data-sig-opted-out="%8$s">',
+			'<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="%1$s" data-popup-id="%2$s" data-cart-token="%3$s" data-customer-id="%4$s" data-exp="%5$d" data-sig-shown="%6$s" data-sig-dismissed="%7$s" data-sig-opted-out="%8$s">',
 			esc_url( rest_url( Rest_Proxy::NAMESPACE_ . self::ROUTE ) ),
 			esc_attr( $popup['id'] ),
-			esc_attr( $session_id ),
+			esc_attr( $cart_token ),
 			esc_attr( $customer_id ),
 			$exp,
-			esc_attr( self::sign( $popup['id'], $session_id, $customer_id, 'shown', $exp ) ),
-			esc_attr( self::sign( $popup['id'], $session_id, $customer_id, 'dismissed', $exp ) ),
-			esc_attr( self::sign( $popup['id'], $session_id, $customer_id, 'opted_out', $exp ) )
+			esc_attr( self::sign( $popup['id'], $cart_token, $customer_id, 'shown', $exp ) ),
+			esc_attr( self::sign( $popup['id'], $cart_token, $customer_id, 'dismissed', $exp ) ),
+			esc_attr( self::sign( $popup['id'], $cart_token, $customer_id, 'opted_out', $exp ) )
 		);
 		$html       .= '<div class="socialscore-popup-backdrop"></div>';
 		$html       .= '<div class="socialscore-popup-dialog" role="dialog" aria-modal="true" aria-labelledby="socialscore-popup-title" aria-describedby="socialscore-popup-body" tabindex="-1">';
@@ -250,7 +248,7 @@ class Popup {
 				'aria-describedby'   => true,
 				'data-event-url'     => true,
 				'data-popup-id'      => true,
-				'data-session-id'    => true,
+				'data-cart-token'    => true,
 				'data-customer-id'   => true,
 				'data-exp'           => true,
 				'data-sig-shown'     => true,
@@ -298,7 +296,7 @@ class Popup {
 				array(
 					'id'          => $popup['id'],
 					'code'        => $popup['code'],
-					'session_id'  => $visitor['session_id'] ?? '',
+					'cart_token'  => $visitor['cart_token'] ?? '',
 					'customer_id' => $visitor['customer_external_id'] ?? '',
 				)
 			);
@@ -315,7 +313,7 @@ class Popup {
 	 */
 	public function event_permission( $request ) {
 		$id   = (string) $request->get_param( 'popup_id' );
-		$sid  = (string) $request->get_param( 'session_id' );
+		$sid  = (string) $request->get_param( 'cart_token' );
 		$cid  = (string) $request->get_param( 'customer_id' );
 		$sig  = (string) $request->get_param( 'sig' );
 		$type = (string) $request->get_param( 'type' );
@@ -336,7 +334,7 @@ class Popup {
 	 * @return \WP_REST_Response
 	 */
 	public function handle_event( $request ) {
-		if ( ! self::throttle( (string) $request->get_param( 'session_id' ) ) ) {
+		if ( ! self::throttle( (string) $request->get_param( 'cart_token' ) ) ) {
 			$res = new \WP_REST_Response( array( 'ok' => false ), 429 );
 			$res->header( 'Retry-After', (string) self::THROTTLE_TTL );
 			return $res;
@@ -344,7 +342,7 @@ class Popup {
 		$ok = self::send_event(
 			(string) $request->get_param( 'popup_id' ),
 			(string) $request->get_param( 'type' ),
-			(string) $request->get_param( 'session_id' ),
+			(string) $request->get_param( 'cart_token' ),
 			(string) $request->get_param( 'customer_id' )
 		);
 		return new \WP_REST_Response( array( 'ok' => $ok ), $ok ? 200 : 502 );
@@ -353,12 +351,12 @@ class Popup {
 	/**
 	 * Counts one event of a shopper (by session and address) and says whether it is still within the limit.
 	 *
-	 * @param string $session_id Session id or empty.
+	 * @param string $cart_token Cart token or empty.
 	 * @return bool False when the shopper sent too many events lately.
 	 */
-	private static function throttle( $session_id ) {
+	private static function throttle( $cart_token ) {
 		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) : '';
-		$key   = self::CACHE_PREFIX . 'rate_' . md5( Connection::store_id() . '|' . $session_id . '|' . $ip );
+		$key   = self::CACHE_PREFIX . 'rate_' . md5( Connection::store_id() . '|' . $cart_token . '|' . $ip );
 		$count = (int) get_transient( $key );
 		if ( $count >= self::THROTTLE_MAX ) {
 			return false;
@@ -372,12 +370,12 @@ class Popup {
 	 *
 	 * @param string $popup_id    Popup id.
 	 * @param string $type        Kind of event.
-	 * @param string $session_id  Session id or empty.
+	 * @param string $cart_token  Cart token or empty.
 	 * @param string $customer_id Customer external id or empty.
 	 * @return string
 	 */
-	private static function claim_key( $popup_id, $type, $session_id, $customer_id ) {
-		return self::CACHE_PREFIX . 'sent_' . md5( Connection::store_id() . '|' . $popup_id . '|' . $type . '|' . $session_id . '|' . $customer_id );
+	private static function claim_key( $popup_id, $type, $cart_token, $customer_id ) {
+		return self::CACHE_PREFIX . 'sent_' . md5( Connection::store_id() . '|' . $popup_id . '|' . $type . '|' . $cart_token . '|' . $customer_id );
 	}
 
 	/**
@@ -386,25 +384,25 @@ class Popup {
 	 *
 	 * @param string $popup_id    Popup id.
 	 * @param string $type        shown, dismissed, opted_out or redeemed.
-	 * @param string $session_id  Session id or empty.
+	 * @param string $cart_token  Cart token or empty.
 	 * @param string $customer_id Customer external id or empty.
 	 * @return bool Whether SocialScore has the event: true also for one that was already sent, which is not sent again.
 	 */
-	public static function send_event( $popup_id, $type, $session_id, $customer_id ) {
-		$claim = self::claim_key( $popup_id, $type, $session_id, $customer_id );
+	public static function send_event( $popup_id, $type, $cart_token, $customer_id ) {
+		$claim = self::claim_key( $popup_id, $type, $cart_token, $customer_id );
 		if ( false !== get_transient( $claim ) ) {
 			return true; // One call to SocialScore per popup, shopper and kind of event.
 		}
 		set_transient( $claim, 1, self::CLAIM_TTL );
 		$body = array( 'type' => $type );
-		if ( '' !== $session_id ) {
-			$body['session_id'] = $session_id;
+		if ( '' !== $cart_token ) {
+			$body['cart_token'] = $cart_token;
 		}
 		if ( '' !== $customer_id ) {
 			$body['customer_external_id'] = $customer_id;
 		}
 		$response = ( new Api_Client( 5 ) )->request( 'POST', '/api/v2/stores/' . rawurlencode( (string) Connection::store_id() ) . '/popups/' . rawurlencode( $popup_id ) . '/events', $body );
-		delete_transient( self::cache_key( $session_id, $customer_id ) );
+		delete_transient( self::cache_key( $cart_token, $customer_id ) );
 		$ok = ! is_wp_error( $response ) && $response['status'] >= 200 && $response['status'] < 300;
 		if ( ! $ok ) {
 			delete_transient( $claim ); // SocialScore did not take it: a later try is allowed, within the throttle.
@@ -432,7 +430,7 @@ class Popup {
 			return;
 		}
 		$customer = Mapper::customer_external_id( $order->get_customer_id(), $order->get_billing_email(), $order->get_id() );
-		if ( self::send_event( (string) $shown['id'], 'redeemed', (string) ( $shown['session_id'] ?? '' ), '' !== $customer ? $customer : (string) ( $shown['customer_id'] ?? '' ) ) ) {
+		if ( self::send_event( (string) $shown['id'], 'redeemed', (string) ( $shown['cart_token'] ?? '' ), '' !== $customer ? $customer : (string) ( $shown['customer_id'] ?? '' ) ) ) {
 			$session->set( self::SESSION_KEY, null );
 		}
 	}
