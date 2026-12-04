@@ -70,6 +70,37 @@ class AdminHposTest extends TestCase {
 		$this->assertStringContainsString( 'data-store-id="42"', $html );
 	}
 
+	public function test_see_full_profile_goes_to_the_wordpress_customer_when_the_shop_has_one() {
+		Functions\when( 'get_edit_user_link' )->alias( fn( $id ) => 'https://shop.test/wp-admin/user-edit.php?user_id=' . $id );
+		$url = Check_Panels::order_profile_url( new \WC_Order( array( 'id' => 5, 'customer_id' => 12 ) ) );
+		$this->assertSame( 'https://shop.test/wp-admin/user-edit.php?user_id=12', $url );
+	}
+
+	public function test_see_full_profile_goes_to_the_app_for_a_guest_order() {
+		$order = new \WC_Order( array( 'id' => 5, 'customer_id' => 0, 'billing_email' => 'Ana@Example.com' ) );
+		$url   = Check_Panels::order_profile_url( $order );
+		$this->assertSame( 'https://app.socialscore.io/customers/guest-' . sha1( 'ana@example.com' ), $url );
+		$guest_without_email = Check_Panels::order_profile_url( new \WC_Order( array( 'id' => 6, 'billing_email' => '' ) ) );
+		$this->assertSame( 'https://app.socialscore.io/customers/guest-order-6', $guest_without_email );
+	}
+
+	public function test_the_box_gets_the_profile_url_and_the_page_of_the_checks_for_profile_links() {
+		$this->connect_store();
+		$html = Check_Panels::panel_markup( 'order', '9', 'https://app.socialscore.io/customers/guest-x' );
+		$this->assertStringContainsString( 'data-profile-url="https://app.socialscore.io/customers/guest-x"', $html );
+		$this->assertStringContainsString( 'data-dashboard-url="https://shop.test/wp-admin/admin.php?page=socialscore-checks"', $html );
+	}
+
+	public function test_the_meta_box_of_an_order_carries_where_see_full_profile_goes() {
+		$this->connect_store();
+		Functions\when( 'get_edit_user_link' )->alias( fn( $id ) => 'https://shop.test/wp-admin/user-edit.php?user_id=' . $id );
+		Functions\when( 'wp_kses_post' )->returnArg();
+		ob_start();
+		( new Check_Panels() )->render_meta_box( new \WC_Order( array( 'id' => 5, 'customer_id' => 12 ) ) );
+		$html = ob_get_clean();
+		$this->assertStringContainsString( 'data-profile-url="https://shop.test/wp-admin/user-edit.php?user_id=12"', $html );
+	}
+
 	public function test_panel_without_connection_points_to_connect() {
 		$html = Check_Panels::panel_markup( 'order', '1' );
 		$this->assertStringContainsString( 'page=socialscore', $html );

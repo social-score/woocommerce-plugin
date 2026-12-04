@@ -1,7 +1,7 @@
 import { createRoot } from 'react-dom/client';
-import { CheckPanel, PluginProvider } from '@socialscore/plugin-core';
 import './styles.css';
 import { createHost } from './host';
+import { OrderBox } from './order-box';
 
 export function mountPanel(root: HTMLElement): void {
 	const data = root.dataset;
@@ -13,11 +13,7 @@ export function mountPanel(root: HTMLElement): void {
 		translations: window.socialscoreI18n,
 		toastRoot: root,
 	});
-	createRoot(root).render(
-		<PluginProvider host={host} storeId={data.storeId ?? ''}>
-			<CheckPanel kind={kind} externalId={data.externalId ?? ''} />
-		</PluginProvider>
-	);
+	createRoot(root).render(<OrderBox host={host} storeId={data.storeId ?? ''} kind={kind} externalId={data.externalId ?? ''} profileUrl={data.profileUrl} />);
 }
 
 document.querySelectorAll<HTMLElement>('.socialscore-panel-root').forEach(mountPanel);
