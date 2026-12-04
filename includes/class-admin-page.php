@@ -14,6 +14,11 @@ defined( 'ABSPATH' ) || exit;
  */
 class Admin_Page {
 
+	const SLUG_TRAFFIC  = 'socialscore-traffic';
+	const SLUG_ORDERS   = 'socialscore-orders';
+	const SLUG_AUDIENCE = 'socialscore-audience';
+	const SLUG_CHECKS   = 'socialscore-checks';
+
 	/**
 	 * Registers hooks.
 	 *
@@ -21,24 +26,83 @@ class Admin_Page {
 	 */
 	public function register() {
 		add_action( 'admin_menu', array( $this, 'add_menu' ) );
+		add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_style' ) );
 	}
 
 	/**
-	 * Adds the top-level menu.
+	 * The pages of the menu in order: slug, title and the screen of the dashboard bundle that fills it. Reports and
+	 * Settings are added by their own classes (they are rendered by PHP) in this position.
+	 *
+	 * @return array<int,array{slug:string,title:string,tab:string}>
+	 */
+	public static function menu_items() {
+		return array(
+			array(
+				'slug'  => Config::MENU_SLUG,
+				'title' => __( 'Dashboard', 'socialscore' ),
+				'tab'   => 'dashboard',
+			),
+			array(
+				'slug'  => self::SLUG_TRAFFIC,
+				'title' => __( 'Traffic', 'socialscore' ),
+				'tab'   => 'traffic',
+			),
+			array(
+				'slug'  => self::SLUG_ORDERS,
+				'title' => __( 'Orders', 'socialscore' ),
+				'tab'   => 'orders',
+			),
+			array(
+				'slug'  => self::SLUG_AUDIENCE,
+				'title' => __( 'Audience', 'socialscore' ),
+				'tab'   => 'audience',
+			),
+			array(
+				'slug'  => self::SLUG_CHECKS,
+				'title' => __( 'Checks', 'socialscore' ),
+				'tab'   => 'checks',
+			),
+		);
+	}
+
+	/**
+	 * Adds the top-level menu and the first five submenus. Reports (priority 20) and Settings (priority 30) follow.
 	 *
 	 * @return void
 	 */
 	public function add_menu() {
-		$hook = add_menu_page(
+		add_menu_page(
 			__( 'SocialScore', 'socialscore' ),
 			__( 'SocialScore', 'socialscore' ),
 			Config::CAPABILITY,
 			Config::MENU_SLUG,
-			array( $this, 'render' ),
+			array( $this, 'render_dashboard_page' ),
 			'dashicons-shield',
 			56
 		);
-		add_action( 'load-' . $hook, array( $this, 'enqueue' ) );
+		foreach ( self::menu_items() as $item ) {
+			$tab  = $item['tab'];
+			$hook = add_submenu_page(
+				Config::MENU_SLUG,
+				$item['title'],
+				$item['title'],
+				Config::CAPABILITY,
+				$item['slug'],
+				function () use ( $tab ) {
+					$this->render( $tab );
+				}
+			);
+			add_action( 'load-' . $hook, array( $this, 'enqueue' ) );
+		}
+	}
+
+	/**
+	 * Menu callback of the top-level entry (the Dashboard page).
+	 *
+	 * @return void
+	 */
+	public function render_dashboard_page() {
+		$this->render( 'dashboard' );
 	}
 
 	/**
@@ -48,6 +112,19 @@ class Admin_Page {
 	 */
 	public function enqueue() {
 		Assets::enqueue( 'dashboard' );
+	}
+
+	/**
+	 * The stylesheet of the PHP-rendered parts, on every page of the menu.
+	 *
+	 * @param string $hook_suffix Admin page hook.
+	 * @return void
+	 */
+	public function enqueue_style( $hook_suffix ) {
+		if ( false === strpos( (string) $hook_suffix, 'socialscore' ) ) {
+			return;
+		}
+		wp_enqueue_style( 'socialscore-admin', SOCIALSCORE_URL . 'assets/admin.css', array(), SOCIALSCORE_VERSION );
 	}
 
 	/**
@@ -96,11 +173,48 @@ class Admin_Page {
 	}
 
 	/**
-	 * Renders the page.
+	 * Title of a screen of the dashboard bundle.
 	 *
+	 * @param string $tab Screen name.
+	 * @return string
+	 */
+	public static function tab_title( $tab ) {
+		foreach ( self::menu_items() as $item ) {
+			if ( $item['tab'] === $tab ) {
+				return $item['title'];
+			}
+		}
+		return __( 'SocialScore', 'socialscore' );
+	}
+
+	/**
+	 * The inner tabs of Checks: Profiles, Verify and Explore (a link that opens the app).
+	 *
+	 * @param string $current profiles or verify.
+	 * @return string
+	 */
+	public static function checks_nav_html( $current ) {
+		$base = admin_url( 'admin.php?page=' . self::SLUG_CHECKS );
+		$html = '<nav class="nav-tab-wrapper socialscore-subnav" aria-label="' . esc_attr__( 'Checks', 'socialscore' ) . '">';
+		foreach (
+			array(
+				'profiles' => __( 'Profiles', 'socialscore' ),
+				'verify'   => __( 'Verify', 'socialscore' ),
+			) as $key => $label
+		) {
+			$html .= '<a class="nav-tab' . ( $key === $current ? ' nav-tab-active' : '' ) . '" href="' . esc_url( add_query_arg( array( 'tab' => $key ), $base ) ) . '"' . ( $key === $current ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
+		}
+		$html .= '<a class="nav-tab" href="' . esc_url( Config::app_url( 'explore' ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Explore', 'socialscore' ) . ' <span class="screen-reader-text">' . esc_html__( '(opens SocialScore in a new tab)', 'socialscore' ) . '</span><span aria-hidden="true" class="dashicons dashicons-external"></span></a>';
+		return $html . '</nav>';
+	}
+
+	/**
+	 * Renders one screen of the dashboard bundle: the connect screen until a store is connected.
+	 *
+	 * @param string $tab Screen name: dashboard, traffic, orders, audience or checks.
 	 * @return void
 	 */
-	public function render() {
+	public function render( $tab = 'dashboard' ) {
 		if ( ! current_user_can( Config::CAPABILITY ) ) {
 			wp_die( esc_html__( 'You are not allowed to do this.', 'socialscore' ), '', array( 'response' => 403 ) );
 		}
@@ -109,10 +223,12 @@ class Admin_Page {
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
 		$result = isset( $_GET['socialscore_result'] ) ? sanitize_key( wp_unslash( $_GET['socialscore_result'] ) ) : '';
 		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
-		$profile                            = isset( $_GET['profile'] ) ? sanitize_text_field( wp_unslash( $_GET['profile'] ) ) : '';
+		$profile = isset( $_GET['profile'] ) ? sanitize_text_field( wp_unslash( $_GET['profile'] ) ) : '';
+		// phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$inner                              = isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '';
 		list( $notice_class, $notice_text ) = self::result_notice( $result );
 
-		echo '<div class="wrap socialscore-admin-wrap"><h1>' . esc_html__( 'SocialScore', 'socialscore' ) . '</h1>';
+		echo '<div class="wrap socialscore-admin-wrap"><h1>' . esc_html( self::tab_title( $tab ) ) . '</h1>';
 		if ( '' !== $notice_text ) {
 			echo '<div class="notice ' . esc_attr( $notice_class ) . '"><p>' . esc_html( $notice_text ) . '</p></div>';
 		}
@@ -123,7 +239,12 @@ class Admin_Page {
 			}
 			$this->render_connect();
 		} else {
-			$this->render_dashboard( $profile );
+			if ( 'checks' === $tab ) {
+				$inner = 'verify' === $inner ? 'verify' : 'profiles';
+				echo wp_kses_post( self::checks_nav_html( $inner ) );
+				$tab = 'verify' === $inner ? 'verify' : 'checks';
+			}
+			$this->render_screen( $tab, $profile );
 		}
 		echo '</div>';
 	}
@@ -158,32 +279,40 @@ class Admin_Page {
 	}
 
 	/**
-	 * The dashboard mount point, status line and disconnect form.
+	 * The mount point of a screen and, on the Dashboard, the import status. There is no Disconnect button here: it is
+	 * on the Settings page only.
 	 *
+	 * @param string $tab     Screen name.
 	 * @param string $profile Profile to open, `customer/42` or `order/42`.
 	 * @return void
 	 */
-	private function render_dashboard( $profile ) {
-		$status = self::import_status_text();
+	private function render_screen( $tab, $profile ) {
+		$status = 'dashboard' === $tab ? self::import_status_text() : '';
 		if ( '' !== $status ) {
 			echo '<p class="socialscore-import-status">' . esc_html( $status ) . '</p>';
 		}
 
+		self::print_root( $tab, $profile );
+	}
+
+	/**
+	 * Prints the mount point of the dashboard bundle for one screen. Profiles opened from any screen open on Checks.
+	 *
+	 * @param string $tab     Screen name.
+	 * @param string $profile Profile to open, `customer/42` or `order/42`.
+	 * @return void
+	 */
+	public static function print_root( $tab, $profile = '' ) {
 		echo '<div class="socialscore-admin">';
 		printf(
-			'<div id="socialscore-root" data-connected="1" data-store-id="%1$s" data-rest-url="%2$s" data-nonce="%3$s" data-dashboard-url="%4$s" data-profile="%5$s"></div>',
+			'<div id="socialscore-root" data-connected="1" data-tab="%1$s" data-store-id="%2$s" data-rest-url="%3$s" data-nonce="%4$s" data-dashboard-url="%5$s" data-profile="%6$s"></div>',
+			esc_attr( $tab ),
 			esc_attr( Connection::store_id() ),
 			esc_url( rest_url( Rest_Proxy::NAMESPACE_ . '/proxy' ) ),
 			esc_attr( wp_create_nonce( 'wp_rest' ) ),
-			esc_url( admin_url( 'admin.php?page=' . Config::MENU_SLUG ) ),
+			esc_url( admin_url( 'admin.php?page=' . self::SLUG_CHECKS ) ),
 			esc_attr( $profile )
 		);
 		echo '</div>';
-
-		echo '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" class="socialscore-disconnect">';
-		echo '<input type="hidden" name="action" value="' . esc_attr( Connect::DISCONNECT_ACTION ) . '" />';
-		wp_nonce_field( Connect::DISCONNECT_ACTION );
-		submit_button( __( 'Disconnect SocialScore', 'socialscore' ), 'secondary', 'submit', false );
-		echo '</form>';
 	}
 }

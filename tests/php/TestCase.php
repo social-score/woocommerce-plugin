@@ -48,6 +48,8 @@ abstract class TestCase extends PHPUnitTestCase {
 					return $t; },
 				'esc_html__'                       => static function ( $t ) {
 					return $t; },
+				'esc_attr__'                       => static function ( $t ) {
+					return $t; },
 				'esc_html'                         => static function ( $t ) {
 					return htmlspecialchars( (string) $t, ENT_QUOTES ); },
 				'esc_attr'                         => static function ( $t ) {

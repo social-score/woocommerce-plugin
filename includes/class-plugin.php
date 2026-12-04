@@ -37,11 +37,13 @@ class Plugin {
 		add_action( 'init', array( Bot_Verifier::class, 'schedule' ) );
 		( new Not_Human() )->register();
 		( new Identity() )->register();
+		( new Popup() )->register();
 
 		if ( is_admin() ) {
 			( new Admin_Page() )->register();
 			( new Check_Panels() )->register();
 			( new Reports_Page() )->register();
+			( new Settings_Page() )->register();
 		}
 	}
 
