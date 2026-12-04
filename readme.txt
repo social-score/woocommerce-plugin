@@ -5,7 +5,7 @@ Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 8.0
-Stable tag: 0.2.1
+Stable tag: 0.3.0
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,13 @@ The `manage_woocommerce` capability (Shop manager and Administrator).
 
 == Changelog ==
 
+= 0.3.0 =
+* New SocialScore menu: Dashboard, Traffic, Orders, Audience, Checks, Reports and Settings. Disconnect is on Settings only.
+* Order box shows the visit before a check (human or bot, pages, source, device) and status chips after it.
+* Customer profile page in WordPress; Agentic commerce report; Checks table with the new columns.
+* Orders now send their status, payment method, shipping method and shipping cost.
+* Optional personalised discount popup decided by SocialScore, for human visitors only, with a one-click opt-out.
+
 = 0.2.1 =
 * WordPress.org readiness: readable Pixel loader, external services documented, SocialScore/<version> user agent for address-range downloads.
 
@@ -91,6 +98,9 @@ The `manage_woocommerce` capability (Shop manager and Administrator).
 * First release: connect, dashboard, check panel, order and customer sync, automatic checks, labels, personal data export and erase.
 
 == Upgrade Notice ==
+
+= 0.3.0 =
+New SocialScore menu, order box and customer profile; Disconnect moved to Settings.
 
 = 0.2.1 =
 WordPress.org readiness fixes, no change in behaviour.
