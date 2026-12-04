@@ -941,11 +941,22 @@ $res  = wp_remote_get(
 	)
 );
 $page = wp_remote_retrieve_body( $res );
-ss_assert( 200 === wp_remote_retrieve_response_code( $res ) && false !== strpos( $page, 'SocialScore reports' ), 'the reports page opens' );
+ss_assert( 200 === wp_remote_retrieve_response_code( $res ) && false !== strpos( $page, '<h1>Reports</h1>' ) && false !== strpos( $page, 'Agentic commerce' ), 'the reports page opens on Agentic commerce' );
 ss_assert( false !== strpos( $page, 'By kind of visitor' ) && false !== strpos( $page, 'Bad bots' ) && false !== strpos( $page, '120' ), 'the reports page shows the traffic of the report API' );
-ss_assert( false !== strpos( $page, 'name="bot_mode" value="flag" checked="checked"' ), 'the reports page offers the three modes with the one SocialScore holds selected' );
 ss_assert( false !== strpos( $page, '#' . $bot_order->get_id() ), 'the warnings list has the bot order' );
-ss_assert( false !== strpos( $page, 'Trusted proxies' ) && false !== strpos( $page, 'name="behind_cloudflare"' ) && false !== strpos( $page, 'looks like this shop is behind Cloudflare' ), 'the reports page has the proxy settings and the warning for the shop that is behind a proxy' );
+ss_assert( false === strpos( $page, 'name="bot_mode"' ) && false === strpos( $page, 'Disconnect' ), 'the reports page holds neither the bad-bot form nor Disconnect' );
+$settings = wp_remote_retrieve_body(
+	wp_remote_get(
+		'http://wordpress/wp-admin/admin.php?page=socialscore-settings',
+		array(
+			'cookies' => $cookies,
+			'timeout' => 60,
+		)
+	)
+);
+ss_assert( false !== strpos( $settings, 'name="bot_mode" value="flag" checked="checked"' ), 'the settings page offers the three modes with the one SocialScore holds selected' );
+ss_assert( false !== strpos( $settings, 'Trusted proxies' ) && false !== strpos( $settings, 'name="behind_cloudflare"' ) && false !== strpos( $settings, 'looks like this shop is behind Cloudflare' ), 'the settings page has the proxy settings and the warning for the shop that is behind a proxy' );
+ss_assert( 1 === substr_count( $settings, 'name="action" value="socialscore_disconnect"' ), 'Disconnect is on the settings page' );
 ss_assert( false === strpos( $page, 'sk_mock' ), 'the store key is not on the page' );
 $list = wp_remote_retrieve_body(
 	wp_remote_get(
