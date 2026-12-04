@@ -24,6 +24,10 @@ class Popup {
 	const CACHE_TTL    = 120;
 	const CACHE_PREFIX = 'socialscore_popup_';
 	const TYPES        = array( 'shown', 'dismissed', 'opted_out' );
+	const EVENT_TTL    = 1800;
+	const CLAIM_TTL    = 86400;
+	const THROTTLE_MAX = 12;
+	const THROTTLE_TTL = 600;
 
 	/**
 	 * Registers hooks.
@@ -101,15 +105,17 @@ class Popup {
 	}
 
 	/**
-	 * Signature of an event: the popup and the shopper it was shown to.
+	 * Signature of one event: the popup, the shopper it was shown to, the kind of event and the time it runs out.
 	 *
 	 * @param string $popup_id    Popup id.
 	 * @param string $session_id  Session id or empty.
 	 * @param string $customer_id Customer external id or empty.
+	 * @param string $event       shown, dismissed or opted_out.
+	 * @param int    $exp         Unix time after which the signature is refused.
 	 * @return string
 	 */
-	public static function sign( $popup_id, $session_id, $customer_id ) {
-		return hash_hmac( 'sha256', $popup_id . '|' . $session_id . '|' . $customer_id, wp_salt( 'auth' ) );
+	public static function sign( $popup_id, $session_id, $customer_id, $event, $exp ) {
+		return hash_hmac( 'sha256', $popup_id . '|' . $session_id . '|' . $customer_id . '|' . $event . '|' . (int) $exp, wp_salt( 'auth' ) );
 	}
 
 	/**
@@ -194,13 +200,17 @@ class Popup {
 	public static function markup( array $popup, array $visitor ) {
 		$session_id  = $visitor['session_id'] ?? '';
 		$customer_id = $visitor['customer_external_id'] ?? '';
+		$exp         = time() + self::EVENT_TTL;
 		$html        = sprintf(
-			'<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="%1$s" data-popup-id="%2$s" data-session-id="%3$s" data-customer-id="%4$s" data-sig="%5$s">',
+			'<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="%1$s" data-popup-id="%2$s" data-session-id="%3$s" data-customer-id="%4$s" data-exp="%5$d" data-sig-shown="%6$s" data-sig-dismissed="%7$s" data-sig-opted-out="%8$s">',
 			esc_url( rest_url( Rest_Proxy::NAMESPACE_ . self::ROUTE ) ),
 			esc_attr( $popup['id'] ),
 			esc_attr( $session_id ),
 			esc_attr( $customer_id ),
-			esc_attr( self::sign( $popup['id'], $session_id, $customer_id ) )
+			$exp,
+			esc_attr( self::sign( $popup['id'], $session_id, $customer_id, 'shown', $exp ) ),
+			esc_attr( self::sign( $popup['id'], $session_id, $customer_id, 'dismissed', $exp ) ),
+			esc_attr( self::sign( $popup['id'], $session_id, $customer_id, 'opted_out', $exp ) )
 		);
 		$html       .= '<div class="socialscore-popup-backdrop"></div>';
 		$html       .= '<div class="socialscore-popup-dialog" role="dialog" aria-modal="true" aria-labelledby="socialscore-popup-title" aria-describedby="socialscore-popup-body" tabindex="-1">';
@@ -230,19 +240,22 @@ class Popup {
 	private static function allowed_tags() {
 		return array(
 			'div'    => array(
-				'id'               => true,
-				'class'            => true,
-				'hidden'           => true,
-				'role'             => true,
-				'tabindex'         => true,
-				'aria-modal'       => true,
-				'aria-labelledby'  => true,
-				'aria-describedby' => true,
-				'data-event-url'   => true,
-				'data-popup-id'    => true,
-				'data-session-id'  => true,
-				'data-customer-id' => true,
-				'data-sig'         => true,
+				'id'                 => true,
+				'class'              => true,
+				'hidden'             => true,
+				'role'               => true,
+				'tabindex'           => true,
+				'aria-modal'         => true,
+				'aria-labelledby'    => true,
+				'aria-describedby'   => true,
+				'data-event-url'     => true,
+				'data-popup-id'      => true,
+				'data-session-id'    => true,
+				'data-customer-id'   => true,
+				'data-exp'           => true,
+				'data-sig-shown'     => true,
+				'data-sig-dismissed' => true,
+				'data-sig-opted-out' => true,
 			),
 			'h2'     => array( 'id' => true ),
 			'p'      => array(
@@ -294,8 +307,8 @@ class Popup {
 	}
 
 	/**
-	 * Permission of the event route: the shopper holds a signature for exactly this popup and shopper, and the type is one a
-	 * browser may report (redeemed is reported by the server).
+	 * Permission of the event route: the shopper holds a signature that is not expired and is for exactly this popup, this
+	 * shopper and this kind of event, and the kind is one a browser may report (redeemed is reported by the server).
 	 *
 	 * @param \WP_REST_Request $request Request.
 	 * @return bool
@@ -306,11 +319,14 @@ class Popup {
 		$cid  = (string) $request->get_param( 'customer_id' );
 		$sig  = (string) $request->get_param( 'sig' );
 		$type = (string) $request->get_param( 'type' );
+		$exp  = (string) $request->get_param( 'exp' );
 		return Connection::is_connected()
 			&& in_array( $type, self::TYPES, true )
 			&& 1 === preg_match( '/^[A-Za-z0-9._:-]{1,64}$/D', $id )
+			&& 1 === preg_match( '/^[0-9]{1,12}$/D', $exp )
+			&& (int) $exp >= time()
 			&& '' !== $sig
-			&& hash_equals( self::sign( $id, $sid, $cid ), $sig );
+			&& hash_equals( self::sign( $id, $sid, $cid, $type, (int) $exp ), $sig );
 	}
 
 	/**
@@ -320,6 +336,11 @@ class Popup {
 	 * @return \WP_REST_Response
 	 */
 	public function handle_event( $request ) {
+		if ( ! self::throttle( (string) $request->get_param( 'session_id' ) ) ) {
+			$res = new \WP_REST_Response( array( 'ok' => false ), 429 );
+			$res->header( 'Retry-After', (string) self::THROTTLE_TTL );
+			return $res;
+		}
 		$ok = self::send_event(
 			(string) $request->get_param( 'popup_id' ),
 			(string) $request->get_param( 'type' ),
@@ -330,6 +351,36 @@ class Popup {
 	}
 
 	/**
+	 * Counts one event of a shopper (by session and address) and says whether it is still within the limit.
+	 *
+	 * @param string $session_id Session id or empty.
+	 * @return bool False when the shopper sent too many events lately.
+	 */
+	private static function throttle( $session_id ) {
+		$ip    = isset( $_SERVER['REMOTE_ADDR'] ) ? sanitize_text_field( wp_unslash( (string) $_SERVER['REMOTE_ADDR'] ) ) : '';
+		$key   = self::CACHE_PREFIX . 'rate_' . md5( Connection::store_id() . '|' . $session_id . '|' . $ip );
+		$count = (int) get_transient( $key );
+		if ( $count >= self::THROTTLE_MAX ) {
+			return false;
+		}
+		set_transient( $key, $count + 1, self::THROTTLE_TTL );
+		return true;
+	}
+
+	/**
+	 * Key of the mark that says an event of this kind for this popup and shopper already went to SocialScore.
+	 *
+	 * @param string $popup_id    Popup id.
+	 * @param string $type        Kind of event.
+	 * @param string $session_id  Session id or empty.
+	 * @param string $customer_id Customer external id or empty.
+	 * @return string
+	 */
+	private static function claim_key( $popup_id, $type, $session_id, $customer_id ) {
+		return self::CACHE_PREFIX . 'sent_' . md5( Connection::store_id() . '|' . $popup_id . '|' . $type . '|' . $session_id . '|' . $customer_id );
+	}
+
+	/**
 	 * Posts one event to `popups/{id}/events` and forgets the cached decision of that shopper, so the next page already
 	 * reflects a dismissal or an opt-out.
 	 *
@@ -337,9 +388,14 @@ class Popup {
 	 * @param string $type        shown, dismissed, opted_out or redeemed.
 	 * @param string $session_id  Session id or empty.
 	 * @param string $customer_id Customer external id or empty.
-	 * @return bool Whether SocialScore took the event.
+	 * @return bool Whether SocialScore has the event: true also for one that was already sent, which is not sent again.
 	 */
 	public static function send_event( $popup_id, $type, $session_id, $customer_id ) {
+		$claim = self::claim_key( $popup_id, $type, $session_id, $customer_id );
+		if ( false !== get_transient( $claim ) ) {
+			return true; // One call to SocialScore per popup, shopper and kind of event.
+		}
+		set_transient( $claim, 1, self::CLAIM_TTL );
 		$body = array( 'type' => $type );
 		if ( '' !== $session_id ) {
 			$body['session_id'] = $session_id;
@@ -349,7 +405,11 @@ class Popup {
 		}
 		$response = ( new Api_Client( 5 ) )->request( 'POST', '/api/v2/stores/' . rawurlencode( (string) Connection::store_id() ) . '/popups/' . rawurlencode( $popup_id ) . '/events', $body );
 		delete_transient( self::cache_key( $session_id, $customer_id ) );
-		return ! is_wp_error( $response ) && $response['status'] >= 200 && $response['status'] < 300;
+		$ok = ! is_wp_error( $response ) && $response['status'] >= 200 && $response['status'] < 300;
+		if ( ! $ok ) {
+			delete_transient( $claim ); // SocialScore did not take it: a later try is allowed, within the throttle.
+		}
+		return $ok;
 	}
 
 	/**

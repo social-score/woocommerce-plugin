@@ -6,6 +6,7 @@ use Automattic\WooCommerce\Utilities\OrderUtil;
 use Brain\Monkey\Functions;
 use SocialScore\Admin_Page;
 use SocialScore\Check_Panels;
+use SocialScore\Config;
 use SocialScore\Tests\TestCase;
 
 class AdminHposTest extends TestCase {
@@ -76,18 +77,30 @@ class AdminHposTest extends TestCase {
 		$this->assertSame( 'https://shop.test/wp-admin/user-edit.php?user_id=12', $url );
 	}
 
-	public function test_see_full_profile_goes_to_the_app_for_a_guest_order() {
-		$order = new \WC_Order( array( 'id' => 5, 'customer_id' => 0, 'billing_email' => 'Ana@Example.com' ) );
-		$url   = Check_Panels::order_profile_url( $order );
-		$this->assertSame( 'https://app.socialscore.io/customers/guest-' . sha1( 'ana@example.com' ), $url );
-		$guest_without_email = Check_Panels::order_profile_url( new \WC_Order( array( 'id' => 6, 'billing_email' => '' ) ) );
-		$this->assertSame( 'https://app.socialscore.io/customers/guest-order-6', $guest_without_email );
+	public function test_see_full_profile_for_a_guest_goes_to_processed_users_by_profile_id_and_is_empty_without_one() {
+		$this->assertSame( 'https://app.socialscore.io/processed-users/4711', Config::app_profile_url( 4711 ) );
+		$this->assertSame( 'https://app.socialscore.io/processed-users/4711', Config::app_profile_url( '4711' ) );
+		$this->assertSame( '', Config::app_profile_url( null ) );
+		$this->assertSame( '', Config::app_profile_url( '' ) );
+		$this->assertSame( '', Config::app_profile_url( 0 ) );
+		$this->assertSame( '', Config::app_profile_url( 'guest-abc' ) );
+		$this->assertSame( '', Config::app_profile_url( '../x' ) );
+		$this->assertSame( '', Check_Panels::order_profile_url( new \WC_Order( array( 'id' => 5, 'customer_id' => 0, 'billing_email' => 'Ana@Example.com' ) ) ) );
+	}
+
+	public function test_a_guest_box_gets_the_app_base_and_a_customer_link_does_not() {
+		$this->connect_store();
+		$guest = Check_Panels::panel_markup( 'order', '9', '', true );
+		$this->assertStringContainsString( 'data-app-profile-base="https://app.socialscore.io/processed-users/"', $guest );
+		$this->assertStringNotContainsString( 'customers/guest', $guest );
+		$member = Check_Panels::panel_markup( 'order', '9', 'https://shop.test/wp-admin/user-edit.php?user_id=1', true );
+		$this->assertStringNotContainsString( 'data-app-profile-base', $member );
 	}
 
 	public function test_the_box_gets_the_profile_url_and_the_page_of_the_checks_for_profile_links() {
 		$this->connect_store();
-		$html = Check_Panels::panel_markup( 'order', '9', 'https://app.socialscore.io/customers/guest-x' );
-		$this->assertStringContainsString( 'data-profile-url="https://app.socialscore.io/customers/guest-x"', $html );
+		$html = Check_Panels::panel_markup( 'order', '9', 'https://shop.test/wp-admin/user-edit.php?user_id=3' );
+		$this->assertStringContainsString( 'data-profile-url="https://shop.test/wp-admin/user-edit.php?user_id=3"', $html );
 		$this->assertStringContainsString( 'data-dashboard-url="https://shop.test/wp-admin/admin.php?page=socialscore-checks"', $html );
 	}
 

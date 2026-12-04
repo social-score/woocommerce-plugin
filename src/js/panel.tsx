@@ -13,7 +13,7 @@ export function mountPanel(root: HTMLElement): void {
 		translations: window.socialscoreI18n,
 		toastRoot: root,
 	});
-	createRoot(root).render(<OrderBox host={host} storeId={data.storeId ?? ''} kind={kind} externalId={data.externalId ?? ''} profileUrl={data.profileUrl} />);
+	createRoot(root).render(<OrderBox host={host} storeId={data.storeId ?? ''} kind={kind} externalId={data.externalId ?? ''} profileUrl={data.profileUrl} appProfileBase={data.appProfileBase} />);
 }
 
 document.querySelectorAll<HTMLElement>('.socialscore-panel-root').forEach(mountPanel);

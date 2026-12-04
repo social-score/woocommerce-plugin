@@ -328,21 +328,166 @@ class Reports_Page {
 	}
 
 	/**
-	 * Actions summary and Transaction summary are read from the SocialScore app with a login; a store key may not read
-	 * them, so the page says what they hold and links to the app.
+	 * The Actions or the Transaction summary of the store for a period, from the API or from the five-minute cache.
 	 *
-	 * @param  string $tab actions or transactions.
+	 * @param  string $tab    actions or transactions.
+	 * @param  string $period One of PERIODS.
+	 * @return array|\WP_Error The summary, or an error whose code is the API's `detail` (or `http_<status>`).
+	 */
+	public static function fetch_summary( $tab, $period ) {
+		$tab    = 'actions' === $tab ? 'actions' : 'transactions';
+		$key    = 'socialscore_summary_' . md5( Connection::store_id() . '|' . $tab . '|' . $period );
+		$cached = get_transient( $key );
+		if ( is_array( $cached ) ) {
+			return $cached;
+		}
+		$response = ( new Api_Client() )->request(
+			'GET',
+			'/api/v2/stores/' . rawurlencode( (string) Connection::store_id() ) . '/' . $tab . '/summary',
+			null,
+			array(),
+			array( 'period' => $period )
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( 200 !== $response['status'] || ! is_array( $response['data'] ) ) {
+			$code = Sync::error_code( $response );
+			return new \WP_Error( '' !== $code ? $code : 'http_' . $response['status'] );
+		}
+		set_transient( $key, $response['data'], self::CACHE_TTL );
+		return $response['data'];
+	}
+
+	/**
+	 * A two-column table of label and value rows. Both are escaped here.
+	 *
+	 * @param  string                 $heading Heading of the first column.
+	 * @param  array<int,array>       $rows    Rows of [label, value].
 	 * @return string
 	 */
-	public static function app_summary_html( $tab ) {
-		if ( 'actions' === $tab ) {
-			$text = __( 'Alerts that fired, custom signals, and the popups shown to your visitors with their redeemed offers and opt-outs. These summaries are kept in the SocialScore app.', 'socialscore' );
-			$path = 'actions';
-		} else {
-			$text = __( 'Checks run, what was charged, where the checks came from, and the warnings that are still open. These summaries are kept in the SocialScore app.', 'socialscore' );
-			$path = 'transactions';
+	private static function pairs_html( $heading, array $rows ) {
+		$html = '<table class="widefat striped"><thead><tr><th>' . esc_html( $heading ) . '</th><th>' . esc_html__( 'Now', 'socialscore' ) . '</th></tr></thead><tbody>';
+		foreach ( $rows as $row ) {
+			$html .= '<tr><td>' . esc_html( (string) $row[0] ) . '</td><td>' . esc_html( (string) $row[1] ) . '</td></tr>';
 		}
-		return '<div class="socialscore-card"><p>' . esc_html( $text ) . '</p><p><a class="button button-primary" href="' . esc_url( Config::app_url( $path ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open in SocialScore', 'socialscore' ) . ' <span class="screen-reader-text">' . esc_html__( '(opens in a new tab)', 'socialscore' ) . '</span></a></p></div>';
+		return $html . '</tbody></table>';
+	}
+
+	/**
+	 * A whole number out of a field of the answer, zero when it is missing.
+	 *
+	 * @param  mixed  $block Array the field is in.
+	 * @param  string $key   Field.
+	 * @return string
+	 */
+	private static function field_num( $block, $key ) {
+		return self::num( is_array( $block ) && isset( $block[ $key ] ) && is_numeric( $block[ $key ] ) ? (float) $block[ $key ] : 0 );
+	}
+
+	/**
+	 * The numbers of the Actions summary: alerts, custom signals and popups.
+	 *
+	 * @param  array $data Answer of `actions/summary`.
+	 * @return string
+	 */
+	public static function actions_html( array $data ) {
+		$alerts  = is_array( $data['alerts'] ?? null ) ? $data['alerts'] : array();
+		$signals = is_array( $data['custom_signals'] ?? null ) ? $data['custom_signals'] : array();
+		$popups  = is_array( $data['popups'] ?? null ) ? $data['popups'] : array();
+		$rate    = isset( $popups['conversion'] ) && is_numeric( $popups['conversion'] ) ? number_format( (float) $popups['conversion'] * 100, 1, '.', '' ) . '%' : '–';
+		$html    = '<div class="socialscore-columns"><section class="socialscore-card"><h2>' . esc_html__( 'Alerts', 'socialscore' ) . '</h2>';
+		$rows    = array(
+			array( __( 'Active alerts', 'socialscore' ), self::field_num( $alerts, 'active' ) ),
+			array( __( 'Times an alert fired', 'socialscore' ), self::field_num( $alerts, 'firings' ) ),
+		);
+		foreach ( is_array( $alerts['by_trigger'] ?? null ) ? $alerts['by_trigger'] : array() as $row ) {
+			if ( is_array( $row ) && isset( $row['trigger'] ) && is_string( $row['trigger'] ) ) {
+				$rows[] = array( str_replace( '_', ' ', $row['trigger'] ), self::field_num( $row, 'firings' ) );
+			}
+		}
+		$html .= self::pairs_html( __( 'Alerts', 'socialscore' ), $rows ) . '</section>';
+		$html .= '<section class="socialscore-card"><h2>' . esc_html__( 'Custom signals', 'socialscore' ) . '</h2>' . self::pairs_html(
+			__( 'Custom signals', 'socialscore' ),
+			array(
+				array( __( 'Active signals', 'socialscore' ), self::field_num( $signals, 'active' ) ),
+				array( __( 'People who matched', 'socialscore' ), self::field_num( $signals, 'matched_people' ) ),
+			)
+		) . '</section>';
+		$html .= '<section class="socialscore-card"><h2>' . esc_html__( 'Popups', 'socialscore' ) . '</h2>' . self::pairs_html(
+			__( 'Popups', 'socialscore' ),
+			array(
+				array( __( 'Active popups', 'socialscore' ), self::field_num( $popups, 'active' ) ),
+				array( __( 'Shown', 'socialscore' ), self::field_num( $popups, 'shown' ) ),
+				array( __( 'Offers used', 'socialscore' ), self::field_num( $popups, 'redeemed' ) ),
+				array( __( 'Asked not to see offers', 'socialscore' ), self::field_num( $popups, 'opted_out' ) ),
+				array( __( 'Share who used the offer', 'socialscore' ), $rate ),
+			)
+		) . '</section></div>';
+		return $html;
+	}
+
+	/**
+	 * The numbers of the Transaction summary: checks, what was charged, where checks came from and the warnings.
+	 *
+	 * @param  array $data Answer of `transactions/summary`.
+	 * @return string
+	 */
+	public static function transactions_html( array $data ) {
+		$warnings = is_array( $data['warnings'] ?? null ) ? $data['warnings'] : array();
+		$rows     = array( array( __( 'Checks run', 'socialscore' ), self::num( isset( $data['checks'] ) && is_numeric( $data['checks'] ) ? (float) $data['checks'] : 0 ) ) );
+		$charged  = array();
+		foreach ( is_array( $data['charged'] ?? null ) ? $data['charged'] : array() as $currency => $amount ) {
+			if ( is_string( $currency ) && 1 === preg_match( '/^[A-Za-z]{2,6}$/D', $currency ) && is_numeric( $amount ) ) {
+				$charged[] = strtoupper( $currency ) . ' ' . number_format( (float) $amount, 2, '.', ' ' );
+			}
+		}
+		$rows[] = array( __( 'Charged', 'socialscore' ), $charged ? implode( ', ', $charged ) : '–' );
+		$rows[] = array( __( 'Warnings still open', 'socialscore' ), self::field_num( $warnings, 'open' ) );
+		$rows[] = array( __( 'Warnings reviewed', 'socialscore' ), self::field_num( $warnings, 'reviewed' ) );
+		$html   = '<div class="socialscore-columns"><section class="socialscore-card"><h2>' . esc_html__( 'Checks and warnings', 'socialscore' ) . '</h2>' . self::pairs_html( __( 'Transactions', 'socialscore' ), $rows ) . '</section>';
+		$source = array();
+		foreach ( is_array( $data['by_source'] ?? null ) ? $data['by_source'] : array() as $row ) {
+			if ( is_array( $row ) && isset( $row['source'] ) && is_string( $row['source'] ) ) {
+				$source[] = array( str_replace( '_', ' ', $row['source'] ), self::field_num( $row, 'checks' ) );
+			}
+		}
+		$html .= '<section class="socialscore-card"><h2>' . esc_html__( 'Where the checks came from', 'socialscore' ) . '</h2>' . ( $source ? self::pairs_html( __( 'Source', 'socialscore' ), $source ) : '<p>' . esc_html__( 'No checks were run in this period.', 'socialscore' ) . '</p>' ) . '</section></div>';
+		return $html;
+	}
+
+	/**
+	 * A tab that shows a summary from the API, with a link to the full view in the SocialScore app.
+	 *
+	 * @param  string $tab    actions or transactions.
+	 * @param  string $period One of PERIODS.
+	 * @return void
+	 */
+	public static function render_summary_tab( $tab, $period ) {
+		self::render_period_form( $tab, $period );
+		$data = self::fetch_summary( $tab, $period );
+		$path = 'actions' === $tab ? 'actions/summary' : 'transactions/summary';
+		if ( is_wp_error( $data ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( self::error_text( $data ) ) . '</p></div>';
+		} else {
+			echo wp_kses_post( 'actions' === $tab ? self::actions_html( $data ) : self::transactions_html( $data ) );
+		}
+		echo '<p><a class="button" href="' . esc_url( Config::app_url( $path ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open in SocialScore', 'socialscore' ) . ' <span class="screen-reader-text">' . esc_html__( '(opens in a new tab)', 'socialscore' ) . '</span></a></p>';
+	}
+
+	/**
+	 * The period chooser of a tab.
+	 *
+	 * @param  string $tab    Tab key.
+	 * @param  string $period One of PERIODS.
+	 * @return void
+	 */
+	private static function render_period_form( $tab, $period ) {
+		echo '<form method="get" class="socialscore-period"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '" /><input type="hidden" name="tab" value="' . esc_attr( $tab ) . '" /><label>' . esc_html__( 'Period', 'socialscore' ) . ' <select name="period">';
+		foreach ( self::PERIODS as $p ) {
+			echo '<option value="' . esc_attr( $p ) . '"' . ( $p === $period ? ' selected="selected"' : '' ) . '>' . esc_html( ucfirst( str_replace( '_', ' ', $p ) ) ) . '</option>';
+		}
+		echo '</select></label> <button type="submit" class="button">' . esc_html__( 'Show', 'socialscore' ) . '</button></form>';
 	}
 
 	/**
@@ -352,11 +497,7 @@ class Reports_Page {
 	 * @return void
 	 */
 	private static function render_agentic( $period ) {
-		echo '<form method="get" class="socialscore-period"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '" /><input type="hidden" name="tab" value="agentic" /><label>' . esc_html__( 'Period', 'socialscore' ) . ' <select name="period">';
-		foreach ( self::PERIODS as $p ) {
-			echo '<option value="' . esc_attr( $p ) . '"' . ( $p === $period ? ' selected="selected"' : '' ) . '>' . esc_html( ucfirst( str_replace( '_', ' ', $p ) ) ) . '</option>';
-		}
-		echo '</select></label> <button type="submit" class="button">' . esc_html__( 'Show', 'socialscore' ) . '</button></form>';
+		self::render_period_form( 'agentic', $period );
 
 		$by_class = self::fetch( $period, 'class' );
 		if ( is_wp_error( $by_class ) ) {
@@ -400,7 +541,7 @@ class Reports_Page {
 		if ( 'agentic' === $tab ) {
 			self::render_agentic( $period );
 		} else {
-			echo wp_kses_post( self::app_summary_html( $tab ) );
+			self::render_summary_tab( $tab, $period );
 		}
 		echo '</div>';
 	}

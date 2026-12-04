@@ -226,7 +226,12 @@ class PopupTest extends TestCase {
 		$this->assertStringContainsString( 'data-popup-id="17"', $html );
 		$this->assertStringContainsString( 'data-session-id="sess-123"', $html );
 		$this->assertStringContainsString( 'data-event-url="https://shop.test/wp-json/socialscore/v1/popup/event"', $html );
-		$this->assertStringContainsString( 'data-sig="' . Popup::sign( '17', 'sess-123', '' ) . '"', $html );
+		$this->assertSame( 1, preg_match( '/data-exp="(\d+)"/', $html, $m ) );
+		$exp = (int) $m[1];
+		$this->assertEqualsWithDelta( time() + Popup::EVENT_TTL, $exp, 5, 'the signatures run out in 30 minutes' );
+		foreach ( array( 'shown' => 'shown', 'dismissed' => 'dismissed', 'opted_out' => 'opted-out' ) as $event => $attr ) {
+			$this->assertStringContainsString( 'data-sig-' . $attr . '="' . Popup::sign( '17', 'sess-123', '', $event, $exp ) . '"', $html );
+		}
 		$this->assertStringNotContainsString( 'sk_test_secret_key', $html );
 	}
 
@@ -257,13 +262,17 @@ class PopupTest extends TestCase {
 	}
 
 	private function signed( $type, array $over = array() ) {
-		return $over + array(
+		$p = $over + array(
 			'popup_id'    => '17',
 			'type'        => $type,
 			'session_id'  => 'sess-123',
 			'customer_id' => '',
-			'sig'         => Popup::sign( '17', 'sess-123', '' ),
+			'exp'         => time() + 600,
 		);
+		if ( ! isset( $p['sig'] ) ) {
+			$p['sig'] = Popup::sign( $p['popup_id'], $p['session_id'], $p['customer_id'], $type, $p['exp'] );
+		}
+		return $p;
 	}
 
 	/**
@@ -291,13 +300,59 @@ class PopupTest extends TestCase {
 
 	public function test_a_browser_cannot_report_redeemed_or_forge_an_event() {
 		$popup = new Popup();
+		$e     = time() + 600;
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'redeemed' ) ) ), 'redeemed is reported by the server only' );
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'sig' => 'x' ) ) ) ) );
 		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'sig' => '' ) ) ) ) );
-		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '18' ) ) ) ), 'the signature is for popup 17' );
-		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'session_id' => 'sess-999' ) ) ) ), 'and for this shopper' );
-		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '../x', 'sig' => Popup::sign( '../x', 'sess-123', '' ) ) ) ) ) );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '18', 'exp' => $e, 'sig' => Popup::sign( '17', 'sess-123', '', 'shown', $e ) ) ) ) ), 'the signature is for popup 17' );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'session_id' => 'sess-999', 'exp' => $e, 'sig' => Popup::sign( '17', 'sess-123', '', 'shown', $e ) ) ) ) ), 'and for this shopper' );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'popup_id' => '../x', 'sig' => Popup::sign( '../x', 'sess-123', '', 'shown', $e ), 'exp' => $e ) ) ) ) );
 		$this->assertSame( array(), $this->http );
+	}
+
+	public function test_a_signature_is_for_one_kind_of_event_and_runs_out() {
+		$popup = new Popup();
+		$exp   = time() + 600;
+		$shown = Popup::sign( '17', 'sess-123', '', 'shown', $exp );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'opted_out', array( 'sig' => $shown, 'exp' => $exp ) ) ) ), 'the shown signature cannot opt the shopper out' );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'sig' => $shown, 'exp' => $exp + 1 ) ) ) ), 'the time cannot be moved' );
+		$past = time() - 5;
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'exp' => $past ) ) ) ), 'an expired signature is refused' );
+		$this->assertFalse( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'exp' => 'soon', 'sig' => $shown ) ) ) ) );
+		$this->assertTrue( $popup->event_permission( $this->event( $this->signed( 'shown', array( 'exp' => $exp, 'sig' => $shown ) ) ) ) );
+	}
+
+	public function test_an_event_reaches_socialscore_once_per_popup_shopper_and_kind() {
+		$popup = new Popup();
+		$this->assertSame( 200, $popup->handle_event( $this->event( $this->signed( 'shown' ) ) )->status );
+		$this->assertSame( 200, $popup->handle_event( $this->event( $this->signed( 'shown' ) ) )->status );
+		$this->assertSame( 200, $popup->handle_event( $this->event( $this->signed( 'shown' ) ) )->status );
+		$this->assertCount( 1, $this->http, 'a replayed shown is not sent again' );
+		$popup->handle_event( $this->event( $this->signed( 'dismissed' ) ) );
+		$this->assertCount( 2, $this->http, 'another kind is its own event' );
+		$popup->handle_event( $this->event( $this->signed( 'shown', array( 'session_id' => 'sess-9' ) ) ) );
+		$this->assertCount( 3, $this->http, 'and another shopper' );
+	}
+
+	public function test_an_event_socialscore_did_not_take_may_be_tried_again() {
+		$popup                = new Popup();
+		$this->http_responder = fn() => self::response( 500, array() );
+		$this->assertSame( 502, $popup->handle_event( $this->event( $this->signed( 'opted_out' ) ) )->status );
+		$this->http_responder = fn() => self::response( 200, array() );
+		$this->assertSame( 200, $popup->handle_event( $this->event( $this->signed( 'opted_out' ) ) )->status );
+		$this->assertCount( 2, $this->http );
+	}
+
+	public function test_a_shopper_who_sends_too_many_events_is_throttled() {
+		$popup = new Popup();
+		for ( $i = 0; $i < Popup::THROTTLE_MAX; $i++ ) {
+			$this->assertSame( 200, $popup->handle_event( $this->event( $this->signed( 'shown' ) ) )->status );
+		}
+		$res = $popup->handle_event( $this->event( $this->signed( 'dismissed' ) ) );
+		$this->assertSame( 429, $res->status );
+		$this->assertCount( 1, $this->http, 'nothing more went to SocialScore' );
+		$other = $popup->handle_event( $this->event( $this->signed( 'dismissed', array( 'session_id' => 'sess-other' ) ) ) );
+		$this->assertSame( 200, $other->status, 'another session is not throttled' );
 	}
 
 	public function test_an_event_after_a_dismissal_is_not_asked_from_a_stale_cache() {
@@ -306,7 +361,8 @@ class PopupTest extends TestCase {
 		$this->assertCount( 1, $this->http );
 		$this->assertNotSame( array(), $this->transients );
 		( new Popup() )->handle_event( $this->event( $this->signed( 'dismissed' ) ) );
-		$this->assertSame( array(), $this->transients, 'the next page asks again and SocialScore answers with the dismissal in mind' );
+		$decision = array_filter( array_keys( $this->transients ), fn( $k ) => 0 !== strpos( $k, 'socialscore_popup_sent_' ) && 0 !== strpos( $k, 'socialscore_popup_rate_' ) );
+		$this->assertSame( array(), $decision, 'the next page asks again and SocialScore answers with the dismissal in mind' );
 	}
 
 	public function test_the_event_route_is_registered_with_a_permission_check() {

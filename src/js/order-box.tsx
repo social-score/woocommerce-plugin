@@ -14,6 +14,8 @@ export interface OrderBoxProps {
 	externalId: string;
 	/** Where "See full profile" goes. Empty: the profile view of this plugin. */
 	profileUrl?: string;
+	/** For a guest: the app address a `profile_id` is added to. With no id in the profile there is no link. */
+	appProfileBase?: string;
 }
 
 const CLASS_VARIANT = { human: 'success', lurker: 'neutral', info_bot: 'neutral', ai_agent: 'warning', bad_bot: 'error' } as const;
@@ -141,7 +143,7 @@ function Visit( { session, t }: { session: SessionAnswer; t: T } ): ReactElement
  * the check. After a check it shows the five signals as status chips and a link to the full profile. There is no Check button
  * and no progress bar.
  */
-export function OrderBox( { host, storeId, kind, externalId, profileUrl }: OrderBoxProps ): ReactElement {
+export function OrderBox( { host, storeId, kind, externalId, profileUrl, appProfileBase }: OrderBoxProps ): ReactElement {
 	const api = useMemo( () => new ApiClient( host, storeId ), [ host, storeId ] );
 	const t = useMemo( () => makeT( host.t ), [ host ] );
 	const [ loading, setLoading ] = useState( true );
@@ -192,6 +194,9 @@ export function OrderBox( { host, storeId, kind, externalId, profileUrl }: Order
 		}
 	}, [ api, kind, externalId ] );
 
+	const profileId = profile?.subject?.profileId;
+	const guestLink = profileUrl || ( appProfileBase && Number.isInteger( profileId ) && ( profileId as number ) > 0 ? `${ appProfileBase }${ profileId }` : '' );
+
 	return (
 		<Card title={ t( 'check.title' ) } headingLevel={ 3 } hideWhenEmpty={ false }>
 			<div className="socialscore-box">
@@ -209,11 +214,11 @@ export function OrderBox( { host, storeId, kind, externalId, profileUrl }: Order
 							</Button>
 						) }
 						{ profile &&
-							( profileUrl ? (
-								<a className="socialscore-box-link" href={ profileUrl }>
+							( guestLink ? (
+								<a className="socialscore-box-link" href={ guestLink }>
 									{ t( 'woo.box.seeProfile' ) }
 								</a>
-							) : (
+							) : appProfileBase ? null : (
 								<Button variant="link" onClick={ () => host.navigate( profilePath( { kind, externalId } ) ) }>
 									{ t( 'woo.box.seeProfile' ) }
 								</Button>

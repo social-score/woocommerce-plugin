@@ -3,7 +3,7 @@ import { setupPopup } from '../../src/js/popup';
 function markup( optOutAsLink = true ): HTMLElement {
 	document.body.innerHTML = `
 		<button id="before">before</button>
-		<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="https://shop.test/wp-json/socialscore/v1/popup/event" data-popup-id="17" data-session-id="sess-1" data-customer-id="" data-sig="abc">
+		<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="https://shop.test/wp-json/socialscore/v1/popup/event" data-popup-id="17" data-session-id="sess-1" data-customer-id="" data-exp="1900000000" data-sig-shown="s1" data-sig-dismissed="s2" data-sig-opted-out="s3">
 			<div class="socialscore-popup-backdrop"></div>
 			<div class="socialscore-popup-dialog" role="dialog" aria-modal="true" aria-labelledby="t" tabindex="-1">
 				<h2 id="t">Thanks</h2>
@@ -36,8 +36,16 @@ describe( 'popup', () => {
 		expect( fetchMock ).toHaveBeenCalledTimes( 1 );
 		const [ url, init ] = fetchMock.mock.calls[ 0 ];
 		expect( url ).toBe( 'https://shop.test/wp-json/socialscore/v1/popup/event' );
-		expect( JSON.parse( init.body ) ).toEqual( { popup_id: '17', type: 'shown', session_id: 'sess-1', customer_id: '', sig: 'abc' } );
+		expect( JSON.parse( init.body ) ).toEqual( { popup_id: '17', type: 'shown', session_id: 'sess-1', customer_id: '', exp: '1900000000', sig: 's1' } );
 		expect( init.credentials ).toBe( 'omit' );
+	} );
+
+	it( 'each event carries the signature made for that kind of event', () => {
+		const root = markup();
+		setupPopup( root );
+		( root.querySelector( '[data-ss-action="dismissed"]' ) as HTMLElement ).click();
+		const sigs = fetchMock.mock.calls.map( ( [ , init ] ) => JSON.parse( init.body ).sig );
+		expect( sigs ).toEqual( [ 's1', 's2' ] );
 	} );
 
 	it( 'No thanks reports dismissed, closes, and gives focus back', () => {

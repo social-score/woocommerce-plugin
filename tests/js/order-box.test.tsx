@@ -109,10 +109,17 @@ describe( 'order box after a check', () => {
 		expect( link ).toHaveAttribute( 'href', 'https://shop.test/wp-admin/user-edit.php?user_id=12' );
 	} );
 
-	it( 'links See full profile to the app for a guest order', async () => {
+	it( 'links See full profile for a guest to the app by the profile_id of the profile', async () => {
+		const host = routedHost( { [ `GET ${ ORDER }/profile` ]: { body: profileWire( { subject: { country: 'BG', storage: 'stored', profile_id: 4711 } } ) } } );
+		render( <OrderBox host={ host } storeId="42" kind="order" externalId="1001" profileUrl="" appProfileBase="https://app.socialscore.io/processed-users/" /> );
+		expect( await screen.findByRole( 'link', { name: 'See full profile' } ) ).toHaveAttribute( 'href', 'https://app.socialscore.io/processed-users/4711' );
+	} );
+
+	it( 'shows no See full profile for a guest when the profile has no profile_id', async () => {
 		const host = routedHost( { [ `GET ${ ORDER }/profile` ]: { body: profileWire() } } );
-		box( host, 'https://app.socialscore.io/customers/guest-abc' );
-		expect( await screen.findByRole( 'link', { name: 'See full profile' } ) ).toHaveAttribute( 'href', 'https://app.socialscore.io/customers/guest-abc' );
+		render( <OrderBox host={ host } storeId="42" kind="order" externalId="1001" profileUrl="" appProfileBase="https://app.socialscore.io/processed-users/" /> );
+		await screen.findByText( 'Digital presence' );
+		expect( screen.queryByText( 'See full profile' ) ).toBeNull();
 	} );
 
 	it( 'opens the profile view of the plugin when no address is given', async () => {

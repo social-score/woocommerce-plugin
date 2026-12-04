@@ -97,6 +97,48 @@ if ( false !== strpos( $path, '/stores/st_gone/' ) ) {
 			'bot_mode'    => file_exists( '/shared/bot-mode' ) ? trim( file_get_contents( '/shared/bot-mode' ) ) : 'flag',
 		)
 	);
+} elseif ( preg_match( '#/stores/[^/]+/actions/summary$#', $path ) ) {
+	echo json_encode(
+		array(
+			'alerts'         => array(
+				'active'     => 3,
+				'firings'    => 12,
+				'by_trigger' => array( array( 'trigger' => 'risk_fraud_score', 'firings' => 7 ) ),
+			),
+			'custom_signals' => array( 'active' => 2, 'matched_people' => 40 ),
+			'popups'         => array( 'active' => 1, 'shown' => 300, 'redeemed' => 15, 'opted_out' => 4, 'conversion' => 0.05 ),
+		)
+	);
+} elseif ( preg_match( '#/stores/[^/]+/transactions/summary$#', $path ) ) {
+	echo json_encode(
+		array(
+			'checks'    => 88,
+			'charged'   => array( 'EUR' => 12.5 ),
+			'by_source' => array( array( 'source' => 'woocommerce_plugin', 'checks' => 60 ) ),
+			'warnings'  => array( 'open' => 6, 'reviewed' => 9 ),
+		)
+	);
+} elseif ( preg_match( '#/stores/[^/]+/popups/decide$#', $path ) ) {
+	// An offer for any shopper with a session while the flag file exists.
+	if ( file_exists( '/shared/popup-on' ) && ! empty( $json['session_id'] ) ) {
+		echo json_encode(
+			array(
+				'show'  => true,
+				'popup' => array(
+					'id'              => 'pp_smoke',
+					'title'           => 'Smoke offer',
+					'body'            => 'Ten percent off, just for you.',
+					'code'            => 'SMOKE10',
+					'disclosure_text' => 'This offer is personal to you.',
+					'opt_out_url'     => 'https://api.socialscore.io/optout/smoke',
+				),
+			)
+		);
+	} else {
+		echo json_encode( array( 'show' => false ) );
+	}
+} elseif ( preg_match( '#/stores/[^/]+/popups/[^/]+/events$#', $path ) ) {
+	echo json_encode( array( 'ok' => true ) );
 } elseif ( preg_match( '#/stores/[^/]+/pixel/report$#', $path ) ) {
 	echo json_encode(
 		array(

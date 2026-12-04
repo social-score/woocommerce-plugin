@@ -83,6 +83,8 @@ class Rest_Proxy {
 				'#^' . $s . '/pixel/orders$#D',
 				'#^' . $s . '/manager$#D',
 				'#^/api/v2/audience/summary$#D',
+				'#^' . $s . '/actions/summary$#D',
+				'#^' . $s . '/transactions/summary$#D',
 			),
 			'PATCH' => array(
 				'#^' . $s . '/settings$#D',

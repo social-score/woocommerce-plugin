@@ -21,7 +21,8 @@ export function setupPopup(root: HTMLElement): void {
 			type,
 			session_id: data.sessionId ?? '',
 			customer_id: data.customerId ?? '',
-			sig: data.sig ?? '',
+			exp: data.exp ?? '',
+			sig: (type === 'shown' ? data.sigShown : type === 'dismissed' ? data.sigDismissed : data.sigOptedOut) ?? '',
 		});
 		try {
 			void fetch(data.eventUrl ?? '', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, credentials: 'omit', keepalive: true }).catch(() => undefined);

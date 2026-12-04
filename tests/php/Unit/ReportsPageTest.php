@@ -263,17 +263,76 @@ class ReportsPageTest extends TestCase {
 		$this->assertSame( 1, substr_count( $nav, 'nav-tab-active' ) );
 	}
 
-	public function test_the_summaries_that_only_the_app_holds_link_to_the_app() {
-		Functions\when( 'apply_filters' )->alias( fn( $tag, $value ) => $value );
-		$actions = Reports_Page::app_summary_html( 'actions' );
-		$this->assertStringContainsString( 'https://app.socialscore.io/actions', $actions );
-		$this->assertStringContainsString( 'rel="noopener"', $actions );
-		$this->assertStringContainsString( 'https://app.socialscore.io/transactions', Reports_Page::app_summary_html( 'transactions' ) );
-		$_GET['tab'] = 'actions';
-		$this->http_responder = fn() => self::response( 500, array() );
+	private function actions_answer() {
+		return array(
+			'alerts'         => array(
+				'active'     => 3,
+				'firings'    => 12,
+				'by_trigger' => array(
+					array( 'trigger' => 'risk_fraud_score', 'firings' => 7 ),
+					array( 'trigger' => '<b>x</b>', 'firings' => 5 ),
+				),
+			),
+			'custom_signals' => array( 'active' => 2, 'matched_people' => 40 ),
+			'popups'         => array( 'active' => 1, 'shown' => 300, 'redeemed' => 15, 'opted_out' => 4, 'conversion' => 0.05 ),
+		);
+	}
+
+	private function transactions_answer() {
+		return array(
+			'checks'    => 88,
+			'charged'   => array( 'EUR' => 12.5 ),
+			'by_source' => array( array( 'source' => 'woocommerce_plugin', 'checks' => 60 ), array( 'source' => 'dashboard', 'checks' => 28 ) ),
+			'warnings'  => array( 'open' => 6, 'reviewed' => 9 ),
+		);
+	}
+
+	public function test_the_actions_summary_tab_asks_the_store_key_route_and_shows_the_numbers() {
+		$_GET['tab']          = 'actions';
+		$_GET['period']       = 'last_7_days';
+		$this->http_responder = fn() => self::response( 200, $this->actions_answer() );
+		$html                 = $this->render();
+		unset( $_GET['tab'], $_GET['period'] );
+		$this->assertCount( 1, $this->http );
+		$this->assertStringEndsWith( '/api/v2/stores/42/actions/summary?period=last_7_days', $this->http[0]['url'] );
+		$this->assertSame( 'sk_test_secret_key', $this->http[0]['args']['headers']['X-API-KEY'] );
+		$this->assertStringContainsString( '<td>Active alerts</td><td>3</td>', $html );
+		$this->assertStringContainsString( '<td>Times an alert fired</td><td>12</td>', $html );
+		$this->assertStringContainsString( '<td>risk fraud score</td><td>7</td>', $html );
+		$this->assertStringContainsString( '<td>People who matched</td><td>40</td>', $html );
+		$this->assertStringContainsString( '<td>Shown</td><td>300</td>', $html );
+		$this->assertStringContainsString( '<td>Offers used</td><td>15</td>', $html );
+		$this->assertStringContainsString( '<td>Asked not to see offers</td><td>4</td>', $html );
+		$this->assertStringContainsString( '5.0%', $html );
+		$this->assertStringNotContainsString( '<b>x</b>', $html, 'values from the API are escaped' );
+		$this->assertStringContainsString( 'https://app.socialscore.io/actions/summary', $html );
+	}
+
+	public function test_the_transaction_summary_tab_shows_checks_charged_sources_and_warnings() {
+		$_GET['tab']          = 'transactions';
+		$this->http_responder = fn() => self::response( 200, $this->transactions_answer() );
 		$html                 = $this->render();
 		unset( $_GET['tab'] );
-		$this->assertStringContainsString( 'Open in SocialScore', $html );
-		$this->assertSame( array(), $this->http, 'the app-only tabs ask the API for nothing' );
+		$this->assertStringEndsWith( '/api/v2/stores/42/transactions/summary?period=last_30_days', $this->http[0]['url'] );
+		$this->assertStringContainsString( '<td>Checks run</td><td>88</td>', $html );
+		$this->assertStringContainsString( '<td>Charged</td><td>EUR 12.50</td>', $html );
+		$this->assertStringContainsString( '<td>Warnings still open</td><td>6</td>', $html );
+		$this->assertStringContainsString( '<td>Warnings reviewed</td><td>9</td>', $html );
+		$this->assertStringContainsString( '<td>woocommerce plugin</td><td>60</td>', $html );
+		$this->assertStringContainsString( 'https://app.socialscore.io/transactions/summary', $html );
+	}
+
+	public function test_a_summary_is_cached_and_an_error_is_shown_in_place_of_the_numbers() {
+		$this->http_responder = fn() => self::response( 200, $this->actions_answer() );
+		Reports_Page::fetch_summary( 'actions', 'today' );
+		Reports_Page::fetch_summary( 'actions', 'today' );
+		$this->assertCount( 1, $this->http, 'cached for five minutes' );
+		$this->transients     = array();
+		$this->http_responder = fn() => self::response( 403, array( 'detail' => 'permission_required' ) );
+		$_GET['tab']          = 'transactions';
+		$html                 = $this->render();
+		unset( $_GET['tab'] );
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringNotContainsString( 'Checks run', $html );
 	}
 }

@@ -35,6 +35,10 @@ $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s OR optio
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $wpdb->esc_like( '_transient_socialscore_report_' ) . '%', $wpdb->esc_like( '_transient_timeout_socialscore_report_' ) . '%' ) );
 
+// The cached Actions and Transaction summaries (socialscore_summary_<hash>).
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+$wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE option_name LIKE %s OR option_name LIKE %s', $wpdb->options, $wpdb->esc_like( '_transient_socialscore_summary_' ) . '%', $wpdb->esc_like( '_transient_timeout_socialscore_summary_' ) . '%' ) );
+
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 	as_unschedule_all_actions( '', array(), 'socialscore' );
 } else {

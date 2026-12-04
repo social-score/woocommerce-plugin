@@ -55,10 +55,22 @@ class Config {
 	/**
 	 * Profile of one person in the SocialScore app, for a guest the shop has no customer account for.
 	 *
-	 * @param string $external_id Our id of the customer (`guest-...`).
+	 * @param mixed $profile_id The `profile_id` SocialScore returned for the person (a positive whole number).
+	 * @return string The address, or an empty string when the id is not known.
+	 */
+	public static function app_profile_url( $profile_id ) {
+		if ( ! is_scalar( $profile_id ) || 1 !== preg_match( '/^[1-9][0-9]{0,18}$/D', (string) $profile_id ) ) {
+			return '';
+		}
+		return self::app_url( 'processed-users/' . (string) $profile_id );
+	}
+
+	/**
+	 * Start of every person profile address in the app; the profile id is added to it where it becomes known.
+	 *
 	 * @return string
 	 */
-	public static function app_profile_url( $external_id ) {
-		return self::app_url( 'customers/' . rawurlencode( (string) $external_id ) );
+	public static function app_profile_base() {
+		return self::app_url( 'processed-users/' );
 	}
 }

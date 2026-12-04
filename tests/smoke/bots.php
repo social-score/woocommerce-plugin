@@ -958,6 +958,21 @@ ss_assert( false !== strpos( $settings, 'name="bot_mode" value="flag" checked="c
 ss_assert( false !== strpos( $settings, 'Trusted proxies' ) && false !== strpos( $settings, 'name="behind_cloudflare"' ) && false !== strpos( $settings, 'looks like this shop is behind Cloudflare' ), 'the settings page has the proxy settings and the warning for the shop that is behind a proxy' );
 ss_assert( 1 === substr_count( $settings, 'name="action" value="socialscore_disconnect"' ), 'Disconnect is on the settings page' );
 ss_assert( false === strpos( $page, 'sk_mock' ), 'the store key is not on the page' );
+$admin_html = wp_remote_retrieve_body( wp_remote_get( 'http://wordpress/wp-admin/index.php', array( 'cookies' => $cookies, 'timeout' => 60 ) ) );
+$missing    = array();
+foreach ( array( 'page=socialscore"', 'page=socialscore-traffic"', 'page=socialscore-orders"', 'page=socialscore-audience"', 'page=socialscore-checks"', 'page=socialscore-reports"', 'page=socialscore-settings"' ) as $needle ) {
+	if ( false === strpos( $admin_html, $needle ) ) {
+		$missing[] = $needle;
+	}
+}
+ss_assert( array() === $missing, 'the admin menu has all 7 SocialScore submenus (missing: ' . implode( ' ', $missing ) . ')' );
+foreach ( array( 'actions' => array( 'Active alerts', '12', 'Offers used', '300' ), 'transactions' => array( 'Checks run', '88', 'EUR 12.50', 'Warnings still open' ) ) as $tab => $needles ) {
+	$tab_page = wp_remote_retrieve_body( wp_remote_get( 'http://wordpress/wp-admin/admin.php?page=socialscore-reports&tab=' . $tab, array( 'cookies' => $cookies, 'timeout' => 60 ) ) );
+	$absent   = array_filter( $needles, fn( $n ) => false === strpos( $tab_page, $n ) );
+	ss_assert( array() === $absent, 'the ' . $tab . ' summary tab shows the numbers of the store-key route (missing: ' . implode( ', ', $absent ) . ')' );
+}
+$api_paths = array_map( fn( $l ) => (string) ( json_decode( $l, true )['path'] ?? '' ), array_filter( explode( "\n", (string) file_get_contents( '/shared/api.log' ) ) ) );
+ss_assert( 1 === count( preg_grep( '#/api/v2/stores/[^/]+/actions/summary$#', $api_paths ) ) && 1 === count( preg_grep( '#/api/v2/stores/[^/]+/transactions/summary$#', $api_paths ) ), 'the summaries were read from the store-key routes, once each (cached for five minutes)' );
 $list = wp_remote_retrieve_body(
 	wp_remote_get(
 		'http://wordpress/wp-admin/admin.php?page=wc-orders',
@@ -978,6 +993,56 @@ $edit = wp_remote_retrieve_body(
 	)
 );
 ss_assert( false !== strpos( $edit, 'socialscore-not-human' ) && false !== strpos( $edit, 'did not come from a person' ), 'the order screen shows the warning' );
+
+// 8b. The offer popup on a shop page: a shopper with a WooCommerce session and a matching decide answer gets the dialog.
+$jar  = array();
+touch( '/shared/popup-on' );
+$shop = wp_remote_get( $url . '?add-to-cart=' . $product->get_id(), array( 'timeout' => 60, 'redirection' => 0, 'user-agent' => $PERSON, 'headers' => $person_headers ) );
+foreach ( (array) wp_remote_retrieve_header( $shop, 'set-cookie' ) as $line ) {
+	$jar[] = trim( explode( ';', (string) $line )[0] );
+}
+ss_assert( 1 === count( preg_grep( '/^wp_woocommerce_session_/', $jar ) ), 'the shopper got a WooCommerce session cookie (' . count( $jar ) . ' cookies)' );
+$page_args = array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers + array( 'Cookie' => implode( '; ', $jar ) ) );
+$popup_page = wp_remote_retrieve_body( wp_remote_get( $shop_url, $page_args ) );
+ss_assert( false !== strpos( $popup_page, 'id="socialscore-popup"' ) && false !== strpos( $popup_page, 'role="dialog"' ) && false !== strpos( $popup_page, 'Smoke offer' ) && false !== strpos( $popup_page, 'SMOKE10' ), 'the popup markup renders on the shop page for a session with a matching decide answer' );
+ss_assert( 1 === preg_match( '/data-exp="\d+"/', $popup_page ) && 1 === preg_match( '/data-sig-shown="[a-f0-9]{64}"/', $popup_page ) && false === strpos( $popup_page, 'sk_mock' ), 'the popup carries expiring per-event signatures and never the key' );
+preg_match( '/data-event-url="([^"]+)"/', $popup_page, $m_url );
+preg_match( '/data-popup-id="([^"]+)"/', $popup_page, $m_id );
+preg_match( '/data-session-id="([^"]*)"/', $popup_page, $m_sid );
+preg_match( '/data-exp="(\d+)"/', $popup_page, $m_exp );
+preg_match( '/data-sig-dismissed="([a-f0-9]{64})"/', $popup_page, $m_sig );
+$post_event = function ( $type, $sig, $exp ) use ( $m_url, $m_id, $m_sid ) {
+	return wp_remote_post(
+		html_entity_decode( $m_url[1] ),
+		array(
+			'timeout' => 60,
+			'headers' => array( 'Content-Type' => 'application/json' ),
+			'body'    => wp_json_encode(
+				array(
+					'popup_id'    => $m_id[1],
+					'type'        => $type,
+					'session_id'  => $m_sid[1],
+					'customer_id' => '',
+					'exp'         => $exp,
+					'sig'         => $sig,
+				)
+			),
+		)
+	);
+};
+$count_events = fn() => count( preg_grep( '#/popups/pp_smoke/events$#', array_map( fn( $l ) => (string) ( json_decode( $l, true )['path'] ?? '' ), array_filter( explode( "\n", (string) file_get_contents( '/shared/api.log' ) ) ) ) ) );
+$before = $count_events();
+$r1     = $post_event( 'dismissed', $m_sig[1], $m_exp[1] );
+$r2     = $post_event( 'dismissed', $m_sig[1], $m_exp[1] );
+ss_assert( 200 === wp_remote_retrieve_response_code( $r1 ) && 200 === wp_remote_retrieve_response_code( $r2 ) && 1 === $count_events() - $before, 'a signed dismissed event reaches SocialScore once; the replay is answered but not sent again' );
+ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'opted_out', $m_sig[1], $m_exp[1] ) ), array( 401, 403 ), true ), 'the dismissed signature does not work for opted_out' );
+ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'dismissed', $m_sig[1], (string) ( (int) $m_exp[1] + 60 ) ) ), array( 401, 403 ), true ), 'a moved expiry time breaks the signature' );
+$old_exp = time() - 10;
+$old_sig = hash_hmac( 'sha256', $m_id[1] . '|' . $m_sid[1] . '||shown|' . $old_exp, wp_salt( 'auth' ) );
+ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'shown', $old_sig, $old_exp ) ), array( 401, 403 ), true ), 'an expired signature is refused even when it is correct' );
+unlink( '/shared/popup-on' );
+$other = wp_remote_retrieve_body( wp_remote_get( $home, array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers ) ) );
+ss_assert( false === strpos( $other, 'id="socialscore-popup"' ), 'a visitor with no session gets no popup' );
 
 // 9. Level 1 sends nothing personal: no identity event was queued by any of it.
 $queued = as_get_scheduled_actions( array( 'hook' => 'socialscore_identity_event' ), 'ids' );
