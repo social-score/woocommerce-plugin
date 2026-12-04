@@ -37,7 +37,7 @@ describe( 'popup', () => {
 		const [ url, init ] = fetchMock.mock.calls[ 0 ];
 		expect( url ).toBe( 'https://shop.test/wp-json/socialscore/v1/popup/event' );
 		expect( JSON.parse( init.body ) ).toEqual( { popup_id: '17', type: 'shown', cart_token: 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa', customer_id: '', exp: '1900000000', sig: 's1' } );
-		expect( init.credentials ).toBe( 'omit' );
+		expect( init.credentials ).toBe( 'same-origin' );
 	} );
 
 	it( 'each event carries the signature made for that kind of event', () => {

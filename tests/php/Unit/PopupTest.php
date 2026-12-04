@@ -379,14 +379,49 @@ class PopupTest extends TestCase {
 		$this->assertSame( 200, $other->status, 'another session is not throttled' );
 	}
 
-	public function test_an_event_after_a_dismissal_is_not_asked_from_a_stale_cache() {
+	public function test_an_opt_out_forgets_the_cached_decision_so_socialscore_is_asked_again() {
 		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
 		$this->render();
-		$this->assertCount( 1, $this->http );
-		$this->assertNotSame( array(), $this->transients );
-		( new Popup() )->handle_event( $this->event( $this->signed( 'dismissed' ) ) );
+		( new Popup() )->handle_event( $this->event( $this->signed( 'opted_out' ) ) );
 		$decision = array_filter( array_keys( $this->transients ), fn( $k ) => 0 !== strpos( $k, 'socialscore_popup_sent_' ) && 0 !== strpos( $k, 'socialscore_popup_rate_' ) );
-		$this->assertSame( array(), $decision, 'the next page asks again and SocialScore answers with the dismissal in mind' );
+		$this->assertSame( array(), $decision );
+		$this->decide_answer( array( 'show' => false ) );
+		$this->assertSame( '', $this->render(), 'the opt-out is kept by SocialScore, which now answers show:false' );
+	}
+
+	public function test_a_dismissed_popup_is_not_shown_again_in_this_session_and_decide_is_not_asked_again() {
+		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
+		$this->assertStringContainsString( 'id="socialscore-popup"', $this->render() );
+		$this->assertCount( 1, $this->http );
+		$res = ( new Popup() )->handle_event( $this->event( $this->signed( 'dismissed' ) ) );
+		$this->assertSame( 200, $res->status );
+		$this->assertSame( array( '17' ), $this->session->get( Popup::DISMISSED ) );
+		$calls = count( $this->http );
+		$this->assertSame( '', $this->render(), 'the next page shows nothing' );
+		$this->assertSame( '', $this->render() );
+		$this->assertCount( $calls, $this->http, 'no new decide call, cached or not' );
+	}
+
+	public function test_a_dismissed_popup_stays_hidden_when_decide_returns_it_again() {
+		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
+		$this->session->data[ Popup::DISMISSED ] = array( '17' );
+		$this->assertSame( '', $this->render() );
+		$this->transients = array();
+		$this->assertSame( '', $this->render(), 'a fresh decide that names the dismissed id is not rendered' );
+	}
+
+	public function test_another_popup_can_still_show_after_a_dismissal() {
+		$this->session->data[ Popup::DISMISSED ] = array( '17' );
+		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup( array( 'id' => 18, 'title' => 'Another offer' ) ) ) );
+		$out = $this->render();
+		$this->assertStringContainsString( 'data-popup-id="18"', $out );
+		$this->assertStringContainsString( 'Another offer', $out );
+	}
+
+	public function test_a_new_woocommerce_session_has_no_dismissals() {
+		$this->session->data = array( Pixel::SESSION_REF => 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa' );
+		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
+		$this->assertStringContainsString( 'id="socialscore-popup"', $this->render() );
 	}
 
 	public function test_the_event_route_is_registered_with_a_permission_check() {

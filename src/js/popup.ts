@@ -25,7 +25,7 @@ export function setupPopup(root: HTMLElement): void {
 			sig: (type === 'shown' ? data.sigShown : type === 'dismissed' ? data.sigDismissed : data.sigOptedOut) ?? '',
 		});
 		try {
-			void fetch(data.eventUrl ?? '', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, credentials: 'omit', keepalive: true }).catch(() => undefined);
+			void fetch(data.eventUrl ?? '', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, credentials: 'same-origin', keepalive: true }).catch(() => undefined);
 		} catch {
 			// A failed report must never break the shop page.
 		}

@@ -1044,6 +1044,34 @@ ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'dismissed',
 $old_exp = time() - 10;
 $old_sig = hash_hmac( 'sha256', $m_id[1] . '|' . $m_sid[1] . '||shown|' . $old_exp, wp_salt( 'auth' ) );
 ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'shown', $old_sig, $old_exp ) ), array( 401, 403 ), true ), 'an expired signature is refused even when it is correct' );
+// A dismissal is kept in the WooCommerce session: the same shopper, with the session cookie, gets no popup on the next page.
+$post_event_cookie = function ( $type, $sig, $exp ) use ( $m_url, $m_id, $m_sid, $jar ) {
+	return wp_remote_post(
+		html_entity_decode( $m_url[1] ),
+		array(
+			'timeout' => 60,
+			'headers' => array(
+				'Content-Type' => 'application/json',
+				'Cookie'       => implode( '; ', $jar ),
+			),
+			'body'    => wp_json_encode(
+				array(
+					'popup_id'    => $m_id[1],
+					'type'        => $type,
+					'cart_token'  => $m_sid[1],
+					'customer_id' => '',
+					'exp'         => $exp,
+					'sig'         => $sig,
+				)
+			),
+		)
+	);
+};
+ss_assert( 200 === wp_remote_retrieve_response_code( $post_event_cookie( 'dismissed', $m_sig[1], $m_exp[1] ) ), 'the dismissal posted with the session cookie is accepted' );
+$after_dismiss = wp_remote_retrieve_body( wp_remote_get( $shop_url, $page_args ) );
+ss_assert( false === strpos( $after_dismiss, 'socialscore-popup' ) && false === strpos( $after_dismiss, 'SMOKE10' ), 'after the shopper dismissed the popup, another shop page has no popup markup' );
+$after_home = wp_remote_retrieve_body( wp_remote_get( $home, $page_args ) );
+ss_assert( false === strpos( $after_home, 'id="socialscore-popup"' ), 'the dismissed popup stays away on every later page of the session' );
 unlink( '/shared/popup-on' );
 $other = wp_remote_retrieve_body( wp_remote_get( $home, array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers ) ) );
 ss_assert( false === strpos( $other, 'id="socialscore-popup"' ), 'a visitor with no session gets no popup' );

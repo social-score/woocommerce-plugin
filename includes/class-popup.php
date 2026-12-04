@@ -21,6 +21,7 @@ class Popup {
 
 	const ROUTE        = '/popup/event';
 	const SESSION_KEY  = 'socialscore_popup';
+	const DISMISSED    = 'socialscore_popup_dismissed';
 	const CACHE_TTL    = 120;
 	const CACHE_PREFIX = 'socialscore_popup_';
 	const TYPES        = array( 'shown', 'dismissed', 'opted_out' );
@@ -117,7 +118,52 @@ class Popup {
 	}
 
 	/**
+	 * The WooCommerce session of this request. The event route is a REST request, where WooCommerce has not started the
+	 * session yet, so it is loaded from the shopper's own session cookie.
+	 *
+	 * @return object|null
+	 */
+	private static function session() {
+		$wc = function_exists( 'WC' ) ? WC() : null;
+		if ( $wc && empty( $wc->session ) && function_exists( 'wc_load_cart' ) ) {
+			wc_load_cart();
+		}
+		return $wc && ! empty( $wc->session ) ? $wc->session : null;
+	}
+
+	/**
+	 * Ids of the popups this shopper dismissed in this WooCommerce session.
+	 *
+	 * @return string[]
+	 */
+	public static function dismissed_ids() {
+		$wc      = function_exists( 'WC' ) ? WC() : null;
+		$session = $wc && ! empty( $wc->session ) ? $wc->session : null;
+		$ids     = $session ? $session->get( self::DISMISSED ) : null;
+		return is_array( $ids ) ? array_map( 'strval', $ids ) : array();
+	}
+
+	/**
+	 * Remembers a dismissed popup in the WooCommerce session, until the session ends.
+	 *
+	 * @param string $popup_id Popup id.
+	 * @return void
+	 */
+	private static function remember_dismissed( $popup_id ) {
+		$session = self::session();
+		if ( ! $session ) {
+			return;
+		}
+		$ids = self::dismissed_ids();
+		if ( ! in_array( $popup_id, $ids, true ) ) {
+			$ids[] = $popup_id;
+			$session->set( self::DISMISSED, $ids );
+		}
+	}
+
+	/**
 	 * The answer of `popups/decide` for this shopper, from SocialScore or from the two-minute cache. A failed call shows nothing.
+	 * A popup the shopper dismissed in this session is never returned.
 	 *
 	 * @param array $visitor Result of visitor().
 	 * @return array|null The popup (`id`, `title`, `body`, `code`, `disclosure_text`, `opt_out_url`), or null.
@@ -131,7 +177,7 @@ class Popup {
 		$hit  = get_transient( $key );
 		// The answer depends on the cart, so a cached one counts only for the same cart value.
 		if ( is_array( $hit ) && isset( $hit['cart'] ) && abs( (float) $hit['cart'] - $cart ) < 0.005 ) {
-			return $hit['popup'] ? $hit['popup'] : null;
+			return self::undismissed( $hit['popup'] ? $hit['popup'] : null );
 		}
 		$response = ( new Api_Client( 3 ) )->request( 'POST', '/api/v2/stores/' . rawurlencode( (string) Connection::store_id() ) . '/popups/decide', $visitor + array( 'cart_value' => $cart ) );
 		$popup    = null;
@@ -146,7 +192,17 @@ class Popup {
 			),
 			self::CACHE_TTL
 		);
-		return $popup;
+		return self::undismissed( $popup );
+	}
+
+	/**
+	 * The popup, or null when the shopper dismissed it in this session.
+	 *
+	 * @param array|null $popup Popup from the API or null.
+	 * @return array|null
+	 */
+	private static function undismissed( $popup ) {
+		return $popup && in_array( (string) $popup['id'], self::dismissed_ids(), true ) ? null : $popup;
 	}
 
 	/**
@@ -379,8 +435,8 @@ class Popup {
 	}
 
 	/**
-	 * Posts one event to `popups/{id}/events` and forgets the cached decision of that shopper, so the next page already
-	 * reflects a dismissal or an opt-out.
+	 * Posts one event to `popups/{id}/events`. A dismissal is kept in the WooCommerce session, so the popup does not come
+	 * back on the next page; an opt-out forgets the cached decision, so the next page asks SocialScore, which holds it.
 	 *
 	 * @param string $popup_id    Popup id.
 	 * @param string $type        shown, dismissed, opted_out or redeemed.
@@ -389,6 +445,9 @@ class Popup {
 	 * @return bool Whether SocialScore has the event: true also for one that was already sent, which is not sent again.
 	 */
 	public static function send_event( $popup_id, $type, $cart_token, $customer_id ) {
+		if ( 'dismissed' === $type ) {
+			self::remember_dismissed( $popup_id );
+		}
 		$claim = self::claim_key( $popup_id, $type, $cart_token, $customer_id );
 		if ( false !== get_transient( $claim ) ) {
 			return true; // One call to SocialScore per popup, shopper and kind of event.
@@ -402,7 +461,9 @@ class Popup {
 			$body['customer_external_id'] = $customer_id;
 		}
 		$response = ( new Api_Client( 5 ) )->request( 'POST', '/api/v2/stores/' . rawurlencode( (string) Connection::store_id() ) . '/popups/' . rawurlencode( $popup_id ) . '/events', $body );
-		delete_transient( self::cache_key( $cart_token, $customer_id ) );
+		if ( 'dismissed' !== $type ) {
+			delete_transient( self::cache_key( $cart_token, $customer_id ) );
+		}
 		$ok = ! is_wp_error( $response ) && $response['status'] >= 200 && $response['status'] < 300;
 		if ( ! $ok ) {
 			delete_transient( $claim ); // SocialScore did not take it: a later try is allowed, within the throttle.
