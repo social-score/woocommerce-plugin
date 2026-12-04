@@ -187,6 +187,17 @@ describe('block product buttons (Interactivity API cart store)', () => {
 		expect(target.fetch).toHaveBeenCalledWith('https://shop.test/?rest_route=/wc/store/v1/products/9', { credentials: 'same-origin' });
 		expect(target.ssPixel).toEqual([{ type: 'add_to_cart', data: { item_id: '9', quantity: 1, price: 12.5, currency: 'EUR' } }]);
 	});
+
+	it('sends the REST nonce of a logged-in customer on the Store API request', async () => {
+		const target = new EventTarget() as any;
+		target.ssPixel = [];
+		target.socialscorePixel = { currency: 'EUR', storeApi: 'https://shop.test/?rest_route=/wc/store/v1/', restNonce: 'n0nce' };
+		target.fetch = jest.fn().mockResolvedValue({ json: () => Promise.resolve({ prices: { price: '1250', currency_minor_unit: 2, currency_code: 'EUR' } }) });
+		init(target);
+		sync(target, { type: 'from_iAPI', quantityChanges: { productsPendingAdd: [9] } });
+		await settle();
+		expect(target.fetch).toHaveBeenCalledWith('https://shop.test/?rest_route=/wc/store/v1/products/9', { credentials: 'same-origin', headers: { 'X-WP-Nonce': 'n0nce' } });
+	});
 });
 
 describe('one add seen by both paths', () => {

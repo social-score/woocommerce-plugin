@@ -189,8 +189,33 @@ class Mapper {
 				'shipping_country'     => self::country( $ship_country ),
 				'cart_token'           => self::checkout_ref( $order ),
 				'placed_by_agent'      => self::placed_by_agent( $order ) ? true : null,
+				'status'               => self::status( $order->get_status() ),
+				'payment_method'       => self::cut( $order->get_payment_method_title(), 64 ),
+				'shipping_method'      => self::cut( $order->get_shipping_method(), 64 ),
+				'shipping_total'       => is_numeric( $order->get_shipping_total() ) ? round( (float) $order->get_shipping_total(), 2 ) : null,
 			)
 		);
+	}
+
+	/**
+	 * The order state in the words of the API: pending, processing, completed, cancelled, refunded or failed. "On hold"
+	 * is an order that waits for payment, so it is pending. A state of another plugin, or a draft, is left out (null).
+	 *
+	 * @param  mixed $status WooCommerce order status, with or without the `wc-` prefix.
+	 * @return string|null
+	 */
+	public static function status( $status ) {
+		$status = preg_replace( '/^wc-/', '', strtolower( (string) $status ) );
+		$map    = array(
+			'pending'    => 'pending',
+			'on-hold'    => 'pending',
+			'processing' => 'processing',
+			'completed'  => 'completed',
+			'cancelled'  => 'cancelled',
+			'refunded'   => 'refunded',
+			'failed'     => 'failed',
+		);
+		return isset( $map[ $status ] ) ? $map[ $status ] : null;
 	}
 
 	/**

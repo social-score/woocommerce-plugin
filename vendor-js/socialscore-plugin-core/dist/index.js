@@ -1,44 +1,48 @@
 import { createContext as e, useCallback as t, useContext as n, useEffect as r, useMemo as i, useRef as a, useState as o } from "react";
 import { Fragment as s, jsx as c, jsxs as l } from "react/jsx-runtime";
-import { Badge as u, Button as d, Card as f, Checkbox as p, EmptyState as m, LevelIndicator as h, Spinner as g, Switch as _, Tab as v, TabList as y, TabPanel as b, Table as x, Tabs as S } from "@socialscore/ui";
+import { Badge as u, BarList as d, Box as f, Button as p, Card as m, Checkbox as h, EmptyState as g, KpiTile as _, ManagerDashboard as v, PeriodPicker as y, PieChart as b, Spinner as x, StatusChip as S, Switch as C, Tab as w, TabList as T, TabPanel as E, Table as D, Tabs as ee, getLevel as O, periodToQuery as te } from "@socialscore/ui";
 //#region src/api/case.ts
-var C = (e) => e.replace(/_([a-z0-9])/g, (e, t) => t.toUpperCase()), w = (e) => e.replace(/[A-Z]/g, (e) => `_${e.toLowerCase()}`);
-function T(e) {
+var ne = (e) => e.replace(/_([a-z0-9])/g, (e, t) => t.toUpperCase()), re = (e) => e.replace(/[A-Z]/g, (e) => `_${e.toLowerCase()}`);
+function ie(e) {
 	return typeof e == "object" && !!e && !Array.isArray(e);
 }
-function E(e) {
-	if (Array.isArray(e)) return e.map((e) => E(e));
-	if (!T(e)) return e;
+function k(e) {
+	if (Array.isArray(e)) return e.map((e) => k(e));
+	if (!ie(e)) return e;
 	let t = {};
 	return Object.entries(e).forEach(([e, n]) => {
-		n !== null && (t[C(e)] = E(n));
+		n !== null && (t[ne(e)] = k(n));
 	}), t;
 }
-function D(e) {
-	if (Array.isArray(e)) return e.map(D);
-	if (!T(e)) return e;
+function A(e) {
+	if (Array.isArray(e)) return e.map(A);
+	if (!ie(e)) return e;
 	let t = {};
 	return Object.entries(e).forEach(([e, n]) => {
-		t[w(e)] = D(n);
+		t[re(e)] = A(n);
 	}), t;
 }
 //#endregion
 //#region src/api/errors.ts
-var O = class extends Error {
+var j = class extends Error {
 	constructor(e, t, n, r) {
 		super(n ?? t ?? `Request failed with status ${e}`), this.name = "ApiError", this.status = e, this.code = t, this.retryAfter = r;
 	}
 };
 //#endregion
 //#region src/api/client.ts
-function k(e) {
+function ae(e) {
 	return new Map(e.map((e) => [e.externalId, e.id]));
 }
-function A() {
+function M(e) {
+	let t = new URLSearchParams({ period: e.period });
+	return e.period === "custom" && (e.from && t.set("from", e.from), e.to && t.set("to", e.to)), `?${t.toString()}`;
+}
+function oe() {
 	let e = globalThis.crypto;
 	return e && typeof e.randomUUID == "function" ? e.randomUUID() : `${Date.now().toString(36)}-${Math.random().toString(36).slice(2)}-${Math.random().toString(36).slice(2)}`;
 }
-async function ee(e) {
+async function se(e) {
 	let t = await e.text();
 	if (t) try {
 		return JSON.parse(t);
@@ -46,11 +50,11 @@ async function ee(e) {
 		return;
 	}
 }
-function j(e, t) {
+function ce(e, t) {
 	let n = t && typeof t == "object" ? t : {}, r = n.detail && typeof n.detail == "object" ? n.detail : n, i = typeof r.code == "string" ? r.code : typeof n.detail == "string" ? n.detail : void 0, a = typeof r.message == "string" ? r.message : void 0, o = e.headers.get("Retry-After"), s = o !== null && /^\d+$/.test(o) ? Number(o) : void 0;
-	return new O(e.status, i, a, s);
+	return new j(e.status, i, a, s);
 }
-var M = class {
+var le = class {
 	constructor(e, t) {
 		this.host = e, this.storePath = `/api/v2/stores/${encodeURIComponent(String(t))}`;
 	}
@@ -62,10 +66,10 @@ var M = class {
 			method: e,
 			headers: r
 		};
-		n.body !== void 0 && (r["Content-Type"] = "application/json", i.body = JSON.stringify(D(n.body)));
-		let a = await this.host.apiFetch(t, i), o = await ee(a);
-		if (!a.ok) throw j(a, o);
-		return E(o);
+		n.body !== void 0 && (r["Content-Type"] = "application/json", i.body = JSON.stringify(A(n.body)));
+		let a = await this.host.apiFetch(t, i), o = await se(a);
+		if (!a.ok) throw ce(a, o);
+		return n.raw ? o : k(o);
 	}
 	getSettings() {
 		return this.request("GET", `${this.storePath}/settings`);
@@ -85,7 +89,7 @@ var M = class {
 	pushOrders(e) {
 		return this.request("POST", `${this.storePath}/orders:batch`, { body: { orders: e } });
 	}
-	runCheck(e, t = A()) {
+	runCheck(e, t = oe()) {
 		let n = e.orderExternalId === void 0 ? { customerExternalId: e.customerExternalId } : { orderExternalId: e.orderExternalId };
 		return this.request("POST", `${this.storePath}/checks`, {
 			body: n,
@@ -116,6 +120,16 @@ var M = class {
 	listCheckedCustomers(e, t) {
 		return this.request("GET", `${this.storePath}/customers?checked=true&page=${e}&page_size=${t}`);
 	}
+	getManager(e) {
+		return this.request("GET", `${this.storePath}/manager${M(e)}`, { raw: !0 });
+	}
+	async getPixelOrders(e) {
+		let t = await this.request("GET", `${this.storePath}/pixel/orders${M(e)}`);
+		return t.block ?? t;
+	}
+	getAudienceSummary(e) {
+		return this.request("GET", `/api/v2/audience/summary${M(e)}`, { raw: !0 });
+	}
 	async listSegments() {
 		return (await this.request("GET", "/api/v2/segments")).items;
 	}
@@ -134,23 +148,23 @@ var M = class {
 	getHookSamples(e) {
 		return this.request("GET", `/api/v2/hooks/samples/${encodeURIComponent(e)}`);
 	}
-}, N = e(null);
+}, ue = e(null);
 //#endregion
 //#region src/PluginProvider.tsx
-function te({ host: e, storeId: t, children: n }) {
+function de({ host: e, storeId: t, children: n }) {
 	let r = String(t), a = i(() => ({
 		host: e,
 		storeId: r,
-		api: new M(e, r)
+		api: new le(e, r)
 	}), [e, r]);
-	return /* @__PURE__ */ c(N.Provider, {
+	return /* @__PURE__ */ c(ue.Provider, {
 		value: a,
 		children: n
 	});
 }
 //#endregion
 //#region src/messages.ts
-var P = {
+var N = {
 	"common.loading": "Loading...",
 	"common.retry": "Try again",
 	"common.back": "Back",
@@ -176,7 +190,7 @@ var P = {
 	"check.digitalPresence": "Digital presence",
 	"check.emailQuality": "Email quality",
 	"check.phoneQuality": "Phone quality",
-	"check.fraudScore": "Fraud score",
+	"check.fraudRisk": "Fraud risk",
 	"check.businessBuyer": "Business buyer",
 	"check.businessBuyerYes": "Business email",
 	"check.businessBuyerNo": "Not detected",
@@ -215,6 +229,42 @@ var P = {
 	"dashboard.tab.profiles": "Profiles",
 	"dashboard.tab.segments": "Segments",
 	"dashboard.tab.settings": "Settings",
+	"dashboard.tab.dashboard": "Dashboard",
+	"dashboard.tab.traffic": "Traffic",
+	"dashboard.tab.orders": "Orders",
+	"dashboard.tab.audience": "Audience",
+	"dashboard.tab.checks": "Checks",
+	"dashboard.manager.title": "Manager dashboard",
+	"dashboard.manager.noStore": "Connect a store to see the dashboard.",
+	"orders.title": "Orders",
+	"orders.total": "Orders",
+	"orders.attributed": "With a known source",
+	"orders.unattributed": "Unattributed",
+	"orders.repeat": "Repeat orders",
+	"orders.human": "From humans",
+	"orders.bot": "From bots",
+	"orders.completed": "Completed",
+	"orders.pending": "Pending",
+	"orders.cancelled": "Cancelled",
+	"orders.refunded": "Refunded",
+	"orders.revenue": "Revenue",
+	"orders.aov": "Average order value",
+	"orders.itemsSold": "Items sold",
+	"orders.distinctProducts": "Different products",
+	"orders.abandoned": "Abandoned carts",
+	"orders.abandonedShare": "Share of human carts abandoned",
+	"orders.byChannel": "Orders by channel",
+	"orders.byClass": "Orders by visitor kind",
+	"orders.products": "Top products",
+	"orders.payments": "Payment methods",
+	"orders.shipping": "Shipping methods",
+	"orders.locked": "Revenue and order values are part of a paid SocialScore plan.",
+	"orders.empty": "No orders for this period yet.",
+	"orders.unattributedChannel": "Unattributed",
+	"checks.segmentsSummary": "Segments",
+	"checks.segmentsCount": "{count} segments",
+	"checks.segmentsNone": "No segments yet.",
+	"checks.segmentPeople": "{name}: {people} people",
 	"overview.checkedCustomers": "Checked customers",
 	"overview.checkedOrders": "Checked orders",
 	"overview.businessBuyers": "Business buyers",
@@ -235,8 +285,9 @@ var P = {
 	"profiles.column.fraud": "Fraud risk",
 	"profiles.column.presence": "Digital presence",
 	"profiles.column.labels": "Labels",
-	"profiles.column.checked": "Checked",
+	"profiles.column.segment": "Segment",
 	"profiles.open": "Open profile of {id}",
+	"profiles.noSegment": "None",
 	"segments.title": "Segments and audiences",
 	"segments.empty": "No segments yet.",
 	"segments.caption": "Segments",
@@ -249,19 +300,48 @@ var P = {
 	"profile.empty": "No profile data is available for this record yet.",
 	"profile.masked": "Hidden for your role",
 	"profile.confidence": "Confidence: {level}",
-	"profile.source": "Source: {source}",
-	"profile.reason": "Why: {reason}",
-	"profile.collectedAt": "Collected {date}",
 	"profile.noValue": "No value",
-	"profile.category.identity": "Identity",
-	"profile.category.contact": "Contact",
+	"profile.category.general": "General info",
+	"profile.category.behavior": "Behavior",
 	"profile.category.digitalFootprint": "Digital footprint",
-	"profile.category.interests": "Interests",
-	"profile.category.professional": "Professional",
 	"profile.category.b2b": "Business buyer",
-	"profile.category.healthSignals": "Health signals",
-	"profile.category.segments": "Segments",
-	"profile.category.ownData": "Own data",
+	"profile.category.email": "Email details",
+	"profile.category.phone": "Phone details",
+	"profile.category.interests": "Interests",
+	"profile.row.name": "Name",
+	"profile.row.mainInterests": "Main interests",
+	"profile.row.visitorKind": "Human or bot",
+	"profile.row.socialSignals": "Social signals",
+	"profile.row.segments": "Similarity segments",
+	"profile.row.deviceType": "Device type",
+	"profile.row.language": "Language",
+	"profile.row.currency": "Currency",
+	"profile.row.location": "Location",
+	"profile.row.fraudRisk": "Fraud risk",
+	"profile.row.lastVisit": "Last visit",
+	"profile.row.cameFrom": "Came from",
+	"profile.row.signals": "Signals",
+	"profile.row.visits30d": "Visits in 30 days",
+	"profile.row.lastSeen": "Last seen",
+	"profile.row.accountsFound": "Accounts found",
+	"profile.row.socialAccounts": "Social accounts",
+	"profile.row.chatAccounts": "Chat accounts",
+	"profile.row.isBusinessEmail": "Is business email",
+	"profile.row.employer": "Employer",
+	"profile.row.companyDomain": "Company domain",
+	"profile.row.email": "Email",
+	"profile.row.emailDisposable": "Disposable email",
+	"profile.row.emailScore": "Email score",
+	"profile.row.phone": "Phone",
+	"profile.row.phoneValid": "Valid",
+	"profile.row.phoneCountry": "Country",
+	"profile.row.phoneCarrier": "Carrier",
+	"profile.row.phoneDisposable": "Disposable",
+	"profile.row.phoneScore": "Phone score",
+	"profile.row.interestSignals": "{interest} signals",
+	"fraud.low": "Low",
+	"fraud.medium": "Medium",
+	"fraud.high": "High",
 	"settings.title": "Automatic enrichment",
 	"settings.intro": "Choose when SocialScore checks customers and orders automatically.",
 	"settings.status": "Connection status",
@@ -294,10 +374,10 @@ var P = {
 };
 //#endregion
 //#region src/lib/format.ts
-function F(e) {
+function P(e) {
 	return `profile/${e.kind}/${encodeURIComponent(e.externalId)}`;
 }
-function ne(e, t) {
+function fe(e, t) {
 	if (e === void 0) return "";
 	let n = Number(e);
 	if (!t || Number.isNaN(n)) return t ? `${e} ${t}` : String(e);
@@ -310,37 +390,37 @@ function ne(e, t) {
 		return `${e} ${t}`;
 	}
 }
-function I(e) {
+function F(e) {
 	if (!e) return "";
 	let t = new Date(e);
 	return Number.isNaN(t.getTime()) ? e : t.toLocaleDateString();
 }
-function L(e) {
+function pe(e) {
 	let t = e.replace(/([A-Z])/g, " $1").toLowerCase().trim();
 	return t.charAt(0).toUpperCase() + t.slice(1);
 }
 //#endregion
 //#region src/hooks/usePlugin.ts
-function R() {
-	let e = n(N);
+function I() {
+	let e = n(ue);
 	if (!e) throw Error("Plugin screens must be rendered inside <PluginProvider>");
 	return e;
 }
-var z = () => R().api, B = () => R().host;
-function re(e, t) {
+var L = () => I().api, R = () => I().host;
+function me(e, t) {
 	return t ? e.replace(/\{(\w+)\}/g, (e, n) => n in t ? String(t[n]) : e) : e;
 }
-function V() {
-	let { host: e } = R();
+function z() {
+	let { host: e } = I();
 	return t((t, n) => {
 		let r = e.t?.(t, n);
-		return r && r !== t ? r : re(P[t], n);
+		return r && r !== t ? r : me(N[t], n);
 	}, [e]);
 }
 //#endregion
 //#region src/components/CheckLabels.tsx
-function H({ labels: e }) {
-	let t = V();
+function B({ labels: e }) {
+	let t = z();
 	return e.length === 0 ? null : /* @__PURE__ */ c("ul", {
 		className: "ss-pc-labels",
 		children: e.map((e) => /* @__PURE__ */ c("li", { children: /* @__PURE__ */ c(u, {
@@ -350,9 +430,44 @@ function H({ labels: e }) {
 	});
 }
 //#endregion
+//#region src/lib/labels.ts
+var he = {
+	gambling: "Games",
+	adult: "LifeStyle"
+};
+function ge(e) {
+	return he[e.toLowerCase()] ?? pe(e.replace(/_/g, " ").replace(/\s+/g, " "));
+}
+function V(e) {
+	if (e === "weak") return "low";
+	if (e === "medium") return "medium";
+	if (e === "strong") return "high";
+}
+function _e(e) {
+	if (!(typeof e != "number" || Number.isNaN(e))) return e >= 70 ? "high" : e >= 40 ? "medium" : "low";
+}
+var H = {
+	low: "ok",
+	medium: "warning",
+	high: "stop"
+};
+function ve(e) {
+	let t = e <= 1 ? e * 100 : e;
+	return `${Math.round(t)}%`;
+}
+function ye(e, t) {
+	let n = (e ?? "").trim().split(/\s+/).filter(Boolean);
+	return n.length === 0 ? t.slice(0, 2).toUpperCase() : n.slice(0, 2).map((e) => e.charAt(0).toUpperCase()).join("");
+}
+//#endregion
 //#region src/components/CheckSignals.tsx
-function ie({ profile: e }) {
-	let t = V(), n = e.categories.healthSignals?.fields, r = e.categories.b2b?.fields.isBusinessEmail, i = [
+var be = {
+	strong: "ok",
+	medium: "warning",
+	weak: "stop"
+};
+function xe({ profile: e }) {
+	let t = z(), n = e.categories.healthSignals?.fields, r = e.categories.b2b?.fields.isBusinessEmail, i = n?.fraudRisk ?? n?.fraudScore, a = n?.fraudRisk?.value ?? V(n?.fraudScore?.valueLevel) ?? _e(n?.fraudScore?.value), o = [
 		{
 			key: "presence",
 			label: t("check.digitalPresence"),
@@ -370,33 +485,32 @@ function ie({ profile: e }) {
 		},
 		{
 			key: "fraud",
-			label: t("check.fraudScore"),
-			field: n?.fraudScore,
-			inverted: !0
+			label: t("check.fraudRisk"),
+			field: i,
+			risk: a
 		}
 	].filter((e) => e.field);
-	return i.length === 0 && !r ? /* @__PURE__ */ c("p", {
+	return o.length === 0 && !r ? /* @__PURE__ */ c("p", {
 		className: "ss-pc-muted",
 		children: t("check.noSignals")
 	}) : /* @__PURE__ */ l("ul", {
 		className: "ss-pc-signals",
-		children: [i.map(({ key: e, label: n, field: r, inverted: i }) => /* @__PURE__ */ c("li", {
+		children: [o.map(({ key: e, label: n, field: r, risk: i }) => /* @__PURE__ */ c("li", {
 			className: "ss-pc-signal",
-			children: r?.value === void 0 ? /* @__PURE__ */ l(s, { children: [/* @__PURE__ */ c("span", {
+			children: i && !r?.masked ? /* @__PURE__ */ c(S, {
+				level: H[i],
+				label: n,
+				value: t(`fraud.${i}`)
+			}) : r?.value === void 0 || e === "fraud" || typeof r.value != "number" ? /* @__PURE__ */ l(s, { children: [/* @__PURE__ */ c("span", {
 				className: "ss-pc-signal-label",
 				children: n
 			}), /* @__PURE__ */ c("span", {
 				className: "ss-pc-muted",
 				children: r?.masked ? t("profile.masked") : t("profile.noValue")
-			})] }) : /* @__PURE__ */ c(h, {
+			})] }) : /* @__PURE__ */ c(S, {
+				level: be[O(r.value)] ?? "warning",
 				label: n,
-				value: r.value,
-				inverted: i,
-				showLevelName: !0,
-				valueLabel: /* @__PURE__ */ c("span", {
-					className: "ss-pc-signal-value",
-					children: Math.round(r.value)
-				})
+				value: Math.round(r.value)
 			})
 		}, e)), r && /* @__PURE__ */ l("li", {
 			className: "ss-pc-signal",
@@ -409,10 +523,10 @@ function ie({ profile: e }) {
 }
 //#endregion
 //#region src/hooks/useErrorText.ts
-function ae() {
-	let e = V();
+function Se() {
+	let e = z();
 	return (t) => {
-		if (t instanceof O) {
+		if (t instanceof j) {
 			if (t.status === 402 || t.code === "plan_required") return e("error.planRequired");
 			if (t.status === 429) return t.retryAfter === void 0 ? e("error.rateLimitedNoWait") : e("error.rateLimited", { seconds: t.retryAfter });
 			if (t.status === 401) return e("error.unauthorized");
@@ -423,14 +537,14 @@ function ae() {
 //#endregion
 //#region src/components/ErrorNote.tsx
 function U({ error: e, onRetry: t }) {
-	let n = V(), r = ae()(e);
+	let n = z(), r = Se()(e);
 	return /* @__PURE__ */ l("div", {
 		role: "alert",
 		className: "ss-pc-error",
 		children: [/* @__PURE__ */ c("p", {
 			className: "ss-pc-error-text",
 			children: r
-		}), t && /* @__PURE__ */ c(d, {
+		}), t && /* @__PURE__ */ c(p, {
 			variant: "outlined-primary",
 			onClick: t,
 			children: n("common.retry")
@@ -468,13 +582,13 @@ function W(e) {
 }
 //#endregion
 //#region src/components/SessionClass.tsx
-var G = {
+var Ce = {
 	human: "success",
 	lurker: "neutral",
 	info_bot: "neutral",
 	ai_agent: "warning",
 	bad_bot: "error"
-}, K = [
+}, we = [
 	"webdriver",
 	"headless_ua",
 	"software_gpu",
@@ -492,17 +606,17 @@ var G = {
 	"declared_bot",
 	"declared_agent"
 ];
-function q(e) {
-	return K.includes(e);
+function Te(e) {
+	return we.includes(e);
 }
-function oe({ kind: e, externalId: n }) {
-	let r = z(), i = V(), { data: a, error: o } = W(t(() => e === "order" ? r.getOrderSession(n) : r.getCustomerSession(n), [
+function Ee({ kind: e, externalId: n }) {
+	let r = L(), i = z(), { data: a, error: o } = W(t(() => e === "order" ? r.getOrderSession(n) : r.getCustomerSession(n), [
 		r,
 		e,
 		n
 	]));
 	if (o !== void 0 || !a) return null;
-	let s = Object.prototype.hasOwnProperty.call(G, a.class);
+	let s = Object.prototype.hasOwnProperty.call(Ce, a.class);
 	return /* @__PURE__ */ l("section", {
 		className: "ss-pc-session",
 		"aria-label": i("session.title"),
@@ -510,21 +624,21 @@ function oe({ kind: e, externalId: n }) {
 			/* @__PURE__ */ l("p", {
 				className: "ss-pc-text",
 				children: [/* @__PURE__ */ c(u, {
-					variant: s ? G[a.class] : "neutral",
+					variant: s ? Ce[a.class] : "neutral",
 					children: s ? i(`session.class.${a.class}`) : a.class
 				}), " "]
 			}),
 			a.signals && a.signals.length > 0 && /* @__PURE__ */ c("ul", {
 				className: "ss-pc-muted",
 				"aria-label": i("session.signals"),
-				children: a.signals.map((e) => /* @__PURE__ */ c("li", { children: q(e) ? i(`session.signal.${e}`) : e }, e))
+				children: a.signals.map((e) => /* @__PURE__ */ c("li", { children: Te(e) ? i(`session.signal.${e}`) : e }, e))
 			}),
 			/* @__PURE__ */ l("p", {
 				className: "ss-pc-muted",
 				children: [
 					i("session.pages", { count: a.pages }),
 					" · ",
-					i("session.lastSeen", { date: I(a.lastSeenAt) })
+					i("session.lastSeen", { date: F(a.lastSeenAt) })
 				]
 			}),
 			a.deviceFarm && /* @__PURE__ */ c("p", {
@@ -536,49 +650,49 @@ function oe({ kind: e, externalId: n }) {
 }
 //#endregion
 //#region src/screens/CheckPanel.tsx
-function se({ kind: e, externalId: t }) {
-	let n = z(), r = B(), i = V(), [u, p] = o(!1), [m, h] = o(), [_, v] = o(), y = a(void 0);
-	return /* @__PURE__ */ c(f, {
+function De({ kind: e, externalId: t }) {
+	let n = L(), r = R(), i = z(), [u, d] = o(!1), [f, h] = o(), [g, _] = o(), v = a(void 0);
+	return /* @__PURE__ */ c(m, {
 		title: i("check.title"),
 		headingLevel: 3,
 		hideWhenEmpty: !1,
 		children: /* @__PURE__ */ l("div", {
 			className: "ss-pc-panel",
 			children: [
-				/* @__PURE__ */ c(oe, {
+				/* @__PURE__ */ c(Ee, {
 					kind: e,
 					externalId: t
 				}),
-				m && /* @__PURE__ */ l(s, { children: [
-					/* @__PURE__ */ c(H, { labels: m.labels }),
-					m.profile && /* @__PURE__ */ c(ie, { profile: m.profile }),
-					m.replayWithoutProfile && /* @__PURE__ */ c("p", {
+				f && /* @__PURE__ */ l(s, { children: [
+					/* @__PURE__ */ c(B, { labels: f.labels }),
+					f.profile && /* @__PURE__ */ c(xe, { profile: f.profile }),
+					f.replayWithoutProfile && /* @__PURE__ */ c("p", {
 						className: "ss-pc-muted",
 						children: i("check.replayWithoutProfile")
 					})
 				] }),
-				_ !== void 0 && /* @__PURE__ */ c(U, { error: _ }),
-				u && /* @__PURE__ */ c(g, { label: i("check.checking") }),
+				g !== void 0 && /* @__PURE__ */ c(U, { error: g }),
+				u && /* @__PURE__ */ c(x, { label: i("check.checking") }),
 				/* @__PURE__ */ l("div", {
 					className: "ss-pc-actions",
-					children: [/* @__PURE__ */ c(d, {
+					children: [/* @__PURE__ */ c(p, {
 						variant: "contained-primary",
 						disabled: u,
 						onClick: async () => {
-							p(!0), v(void 0), y.current ??= A();
+							d(!0), _(void 0), v.current ??= oe();
 							try {
 								let r = e === "order" ? { orderExternalId: t } : { customerExternalId: t };
-								h(await n.runCheck(r, y.current)), y.current = void 0;
+								h(await n.runCheck(r, v.current)), v.current = void 0;
 							} catch (e) {
-								v(e);
+								_(e);
 							} finally {
-								p(!1);
+								d(!1);
 							}
 						},
 						children: i("check.button")
-					}), m && /* @__PURE__ */ c(d, {
+					}), f && /* @__PURE__ */ c(p, {
 						variant: "link",
-						onClick: () => r.navigate(F({
+						onClick: () => r.navigate(P({
 							kind: e,
 							externalId: t
 						})),
@@ -589,20 +703,20 @@ function se({ kind: e, externalId: t }) {
 		})
 	});
 }
-function ce(e) {
-	return /* @__PURE__ */ c(se, { ...e }, `${e.kind}:${e.externalId}`);
+function Oe(e) {
+	return /* @__PURE__ */ c(De, { ...e }, `${e.kind}:${e.externalId}`);
 }
 //#endregion
 //#region src/screens/ConnectScreen.tsx
-function le({ connectUrl: e }) {
-	let t = B(), n = V();
-	return /* @__PURE__ */ l(f, {
+function ke({ connectUrl: e }) {
+	let t = R(), n = z();
+	return /* @__PURE__ */ l(m, {
 		title: n("connect.title"),
 		headingLevel: 2,
 		children: [/* @__PURE__ */ c("p", {
 			className: "ss-pc-text",
 			children: n(`connect.description.${t.platform}`)
-		}), /* @__PURE__ */ c(d, {
+		}), /* @__PURE__ */ c(p, {
 			variant: "contained-primary",
 			size: "lg",
 			fullWidth: !0,
@@ -613,15 +727,11 @@ function le({ connectUrl: e }) {
 }
 //#endregion
 //#region src/components/FieldRow.tsx
-function ue(e, t, n) {
+function Ae(e, t, n) {
 	return typeof e == "boolean" ? e ? t : n : typeof e == "object" ? JSON.stringify(e) : String(e);
 }
-function de({ label: e, field: t }) {
-	let n = V(), r = t.confidenceLevel, i = [
-		t.sourceDetail ? `${L(t.source)}: ${t.sourceDetail}` : n("profile.source", { source: L(t.source) }),
-		t.reason ? n("profile.reason", { reason: t.reason }) : "",
-		t.collectedAt ? n("profile.collectedAt", { date: I(t.collectedAt) }) : ""
-	].filter(Boolean);
+function je({ label: e, field: t }) {
+	let n = z(), r = t.confidenceLevel;
 	return /* @__PURE__ */ l("div", {
 		className: "ss-pc-field",
 		children: [/* @__PURE__ */ c("dt", {
@@ -629,89 +739,158 @@ function de({ label: e, field: t }) {
 			children: e
 		}), /* @__PURE__ */ l("dd", {
 			className: "ss-pc-field-body",
-			children: [
-				/* @__PURE__ */ c("span", {
-					className: "ss-pc-field-value",
-					children: t.masked ? n("profile.masked") : t.value === void 0 ? n("profile.noValue") : ue(t.value, n("common.yes"), n("common.no"))
-				}),
-				r && /* @__PURE__ */ c(u, {
-					variant: r,
-					"aria-label": n("profile.confidence", { level: n(`level.${r}`) }),
-					children: n(`level.${r}`)
-				}),
-				i.length > 0 && /* @__PURE__ */ c("span", {
-					className: "ss-pc-field-meta",
-					children: i.join(" · ")
-				})
-			]
+			children: [/* @__PURE__ */ c("span", {
+				className: "ss-pc-field-value",
+				children: t.masked ? n("profile.masked") : t.value === void 0 ? n("profile.noValue") : Ae(t.value, n("common.yes"), n("common.no"))
+			}), r && /* @__PURE__ */ c(u, {
+				variant: r,
+				"aria-label": n("profile.confidence", { level: n(`level.${r}`) }),
+				children: n(`level.${r}`)
+			})]
 		})]
 	});
 }
 //#endregion
 //#region src/lib/profile.ts
-function J(e) {
-	return typeof e == "object" && !!e && "source" in e && "reason" in e && "masked" in e;
+function Me(e) {
+	return typeof e == "object" && !!e && ("masked" in e || "source" in e);
+}
+function Ne(e) {
+	return {
+		value: e,
+		masked: !1
+	};
 }
 //#endregion
 //#region src/screens/ProfileView.tsx
-var fe = [
-	"identity",
-	"contact",
-	"digitalFootprint",
-	"interests",
-	"professional",
-	"b2b",
-	"healthSignals",
-	"segments",
-	"ownData"
-];
-function pe(e) {
-	let t = [];
-	return Object.entries(e).forEach(([e, n]) => {
-		(Array.isArray(n) ? n : [n]).forEach((n, r) => {
-			if (J(n)) {
-				t.push({
-					key: `${e}-${r}`,
-					label: L(e),
-					field: n
-				});
-				return;
-			}
-			if (typeof n != "object" || !n) return;
-			let i = n, a = [
-				i.platform,
-				i.category,
-				i.segmentLabel,
-				i.title
-			].find((e) => typeof e == "string");
-			Object.entries(i).forEach(([n, i]) => {
-				J(i) && t.push({
-					key: `${e}-${r}-${n}`,
-					label: a ?? L(n),
-					field: i
-				});
-			});
-		});
-	}), t;
+function G(e) {
+	return e && e.status === "available" ? e.fields : {};
 }
-function Y({ kind: e, externalId: n, onBack: r }) {
-	let i = z(), a = V(), { data: o, error: s, loading: u, reload: p } = W(t(() => e === "order" ? i.getOrderProfile(n) : i.getCustomerProfile(n), [
+var K = (e) => !!e && Me(e) && (e.masked || e.value !== void 0);
+function q(e, t, n) {
+	return K(n) ? [{
+		key: e,
+		label: t,
+		field: n
+	}] : [];
+}
+function J(e, t, n) {
+	return n ? [{
+		key: e,
+		label: t,
+		field: Ne(n)
+	}] : [];
+}
+function Pe(e) {
+	let t = G(e.categories.healthSignals), n = t.fraudRisk;
+	if (n?.masked) return { field: n };
+	if (n?.value) return { risk: n.value };
+	let r = t.fraudScore;
+	return r?.masked ? { field: r } : { risk: V(r?.valueLevel) ?? _e(r?.value) };
+}
+function Fe(e, t) {
+	return e.map((e) => {
+		let n = `session.signal.${e}`, r = t(n);
+		return r === n || r === void 0 ? pe(e.replace(/_/g, " ")) : r;
+	}).join(", ");
+}
+function Ie(e, t, n) {
+	let r = e.categories, i = G(r.identity), a = G(r.healthSignals), o = G(r.interests), s = G(r.segments), l = G(r.onSiteBehavior), u = G(r.digitalFootprint), d = G(r.b2b), f = G(r.contact), p = t?.class ?? l.lastClass?.value, m = p ? n(`session.class.${p}`) : void 0, h = [...o.categories ?? []].filter((e) => typeof e.score?.value == "number").sort((e, t) => (t.score.value ?? 0) - (e.score.value ?? 0)), { risk: g, field: _ } = Pe(e), v = [
+		...q("name", n("profile.row.name"), i.names?.find(K)),
+		...J("mainInterests", n("profile.row.mainInterests"), h.slice(0, 3).map((e) => ge(e.category)).join(", ")),
+		...J("visitorKind", n("profile.row.visitorKind"), m),
+		...q("socialSignals", n("profile.row.socialSignals"), a.socialScore),
+		...J("segments", n("profile.row.segments"), (s.similarity ?? []).map((e) => e.segmentLabel).filter(Boolean).slice(0, 3).join(", ")),
+		...J("deviceType", n("profile.row.deviceType"), t?.deviceType ?? l.deviceType?.value),
+		...q("language", n("profile.row.language"), i.language),
+		...q("currency", n("profile.row.currency"), i.currency),
+		...q("location", n("profile.row.location"), i.locations?.find(K) ?? (e.subject.country ? Ne(e.subject.country) : void 0))
+	];
+	_ ? v.push({
+		key: "fraudRisk",
+		label: n("profile.row.fraudRisk"),
+		field: _
+	}) : g && v.push({
+		key: "fraudRisk",
+		label: n("profile.row.fraudRisk"),
+		node: /* @__PURE__ */ c(S, {
+			level: H[g],
+			label: n(`fraud.${g}`)
+		})
+	});
+	let y = t?.signals ?? l.lastSignals?.value, b = [
+		...J("lastVisit", n("profile.row.lastVisit"), m),
+		...J("cameFrom", n("profile.row.cameFrom"), t?.channel ?? l.channel?.value),
+		...J("signals", n("profile.row.signals"), y?.length ? Fe(y, n) : void 0),
+		...q("visits30d", n("profile.row.visits30d"), l.sessions30d),
+		...J("lastSeen", n("profile.row.lastSeen"), F(t?.lastSeenAt ?? l.lastSeenAt?.value))
+	];
+	return [
+		{
+			name: "general",
+			rows: v
+		},
+		{
+			name: "behavior",
+			rows: b
+		},
+		{
+			name: "digitalFootprint",
+			rows: [
+				...q("accounts", n("profile.row.accountsFound"), u.registeredCount),
+				...q("social", n("profile.row.socialAccounts"), u.socialMediaAccountsCount),
+				...q("chat", n("profile.row.chatAccounts"), u.chatAccountsCount)
+			]
+		},
+		{
+			name: "b2b",
+			rows: [
+				...q("isBusiness", n("profile.row.isBusinessEmail"), d.isBusinessEmail),
+				...q("employer", n("profile.row.employer"), d.employer),
+				...q("domain", n("profile.row.companyDomain"), d.companyDomain)
+			]
+		},
+		{
+			name: "email",
+			rows: [
+				...q("email", n("profile.row.email"), e.subject.email),
+				...q("disposable", n("profile.row.emailDisposable"), a.emailDisposable),
+				...q("score", n("profile.row.emailScore"), a.emailScore)
+			]
+		},
+		{
+			name: "phone",
+			rows: [
+				...q("phone", n("profile.row.phone"), e.subject.phone),
+				...q("valid", n("profile.row.phoneValid"), f.phoneValid),
+				...q("country", n("profile.row.phoneCountry"), f.phoneCountry),
+				...q("carrier", n("profile.row.phoneCarrier"), f.phoneCarrier),
+				...q("disposable", n("profile.row.phoneDisposable"), a.phoneDisposable),
+				...q("score", n("profile.row.phoneScore"), a.phoneScore)
+			]
+		},
+		{
+			name: "interests",
+			rows: h.flatMap((e, t) => q(`interest-${t}`, n("profile.row.interestSignals", { interest: ge(e.category) }), e.score))
+		}
+	].filter((e) => e.rows.length > 0);
+}
+function Le({ kind: e, externalId: n, onBack: r }) {
+	let i = L(), a = z(), { data: o, error: s, loading: u, reload: d } = W(t(() => e === "order" ? i.getOrderProfile(n) : i.getCustomerProfile(n), [
 		i,
 		e,
 		n
-	])), h = o?.categories ?? {}, _ = fe.map((e) => {
-		let t = h[e];
-		return {
-			name: e,
-			rows: t && t.status === "available" ? pe(t.fields) : []
-		};
-	}).filter((e) => e.rows.length > 0);
+	])), { data: f } = W(t(() => (e === "order" ? i.getOrderSession(n) : i.getCustomerSession(n)).catch(() => void 0), [
+		i,
+		e,
+		n
+	])), h = o ? Ie(o, f, a) : [];
 	return /* @__PURE__ */ l("div", {
 		className: "ss-pc-profile",
 		children: [
 			/* @__PURE__ */ l("div", {
 				className: "ss-pc-profile-head",
-				children: [r && /* @__PURE__ */ c(d, {
+				children: [r && /* @__PURE__ */ c(p, {
 					variant: "link",
 					onClick: r,
 					children: a("common.back")
@@ -720,20 +899,29 @@ function Y({ kind: e, externalId: n, onBack: r }) {
 					children: a("profile.title")
 				})]
 			}),
-			u && !o && /* @__PURE__ */ c(g, { label: a("profile.loading") }),
+			u && !o && /* @__PURE__ */ c(x, { label: a("profile.loading") }),
 			s !== void 0 && /* @__PURE__ */ c(U, {
 				error: s,
-				onRetry: p
+				onRetry: d
 			}),
-			o && _.length === 0 && /* @__PURE__ */ c(m, { title: a("profile.empty") }),
-			_.map(({ name: e, rows: t }) => /* @__PURE__ */ c(f, {
+			o && h.length === 0 && /* @__PURE__ */ c(g, { title: a("profile.empty") }),
+			h.map(({ name: e, rows: t }) => /* @__PURE__ */ c(m, {
 				title: a(`profile.category.${e}`),
 				headingLevel: 3,
 				children: /* @__PURE__ */ c("dl", {
 					className: "ss-pc-fields",
-					children: t.map((e) => /* @__PURE__ */ c(de, {
+					children: t.map((e) => "field" in e ? /* @__PURE__ */ c(je, {
 						label: e.label,
 						field: e.field
+					}, e.key) : /* @__PURE__ */ l("div", {
+						className: "ss-pc-field",
+						children: [/* @__PURE__ */ c("dt", {
+							className: "ss-pc-field-label",
+							children: e.label
+						}), /* @__PURE__ */ c("dd", {
+							className: "ss-pc-field-body",
+							children: e.node
+						})]
 					}, e.key))
 				})
 			}, e))
@@ -742,23 +930,23 @@ function Y({ kind: e, externalId: n, onBack: r }) {
 }
 //#endregion
 //#region src/screens/SettingsScreen.tsx
-var X = [
+var Y = [
 	"onNewAccount",
 	"everyAccount",
 	"orderNewCustomer",
 	"orderAnyCustomer",
 	"manualOnly"
-], me = {
+], Re = {
 	active: "success",
 	disconnected: "warning",
 	uninstalled: "error"
 };
-function he() {
-	let e = z(), n = B(), i = V(), { data: a, error: s, loading: u } = W(t(() => e.getPixel(), [e])), [d, f] = o(), [p, m] = o(!1), [h, g] = o();
+function ze() {
+	let e = L(), n = R(), i = z(), { data: a, error: s, loading: u } = W(t(() => e.getPixel(), [e])), [d, f] = o(), [p, m] = o(!1), [h, g] = o();
 	if (r(() => {
 		a && f(a);
 	}, [a]), u || s !== void 0 || !d) return null;
-	let v = async (t) => {
+	let _ = async (t) => {
 		m(!0), g(void 0);
 		try {
 			f(await e.setPixel(t)), n.toast(i(t ? "pixel.saved" : "pixel.savedOff"));
@@ -780,11 +968,11 @@ function he() {
 				className: "ss-pc-text",
 				children: i("pixel.intro")
 			}),
-			/* @__PURE__ */ c(_, {
+			/* @__PURE__ */ c(C, {
 				label: i("pixel.toggle"),
 				checked: d.enabled,
 				disabled: p,
-				onChange: (e) => v(e.target.checked)
+				onChange: (e) => _(e.target.checked)
 			}),
 			/* @__PURE__ */ c("p", {
 				className: "ss-pc-muted",
@@ -794,7 +982,7 @@ function he() {
 				className: "ss-pc-muted",
 				children: i("pixel.siteId", { siteId: d.siteId })
 			}),
-			h instanceof O && h.status === 403 ? /* @__PURE__ */ c("div", {
+			h instanceof j && h.status === 403 ? /* @__PURE__ */ c("div", {
 				role: "alert",
 				className: "ss-pc-error",
 				children: /* @__PURE__ */ c("p", {
@@ -805,45 +993,45 @@ function he() {
 		]
 	});
 }
-function Z() {
-	let e = z(), n = B(), i = V(), { data: a, error: m, loading: h, reload: _ } = W(t(() => e.getSettings(), [e])), [v, y] = o(), [b, x] = o(!1), [S, C] = o(), [w, T] = o();
+function Be() {
+	let e = L(), n = R(), i = z(), { data: a, error: d, loading: f, reload: g } = W(t(() => e.getSettings(), [e])), [_, v] = o(), [y, b] = o(!1), [S, C] = o(), [w, T] = o();
 	r(() => {
-		a && y(a.settings);
+		a && v(a.settings);
 	}, [a]);
 	let E = () => {
 		T("loading"), e.getCostEstimate().then(T, () => T("failed"));
 	}, D = (e, t) => {
-		if (v) {
+		if (_) {
 			if (e === "everyAccount" && t) {
 				E();
 				return;
 			}
-			y({
-				...v,
+			v({
+				..._,
 				[e]: t
 			});
 		}
-	}, O = async () => {
-		if (!a || !v) return;
+	}, ee = async () => {
+		if (!a || !_) return;
 		let t = {};
-		X.forEach((e) => {
-			v[e] !== a.settings[e] && (t[e] = v[e]);
-		}), x(!0), C(void 0);
+		Y.forEach((e) => {
+			_[e] !== a.settings[e] && (t[e] = _[e]);
+		}), b(!0), C(void 0);
 		try {
-			await e.updateSettings(t), n.toast(i("settings.saved")), _();
+			await e.updateSettings(t), n.toast(i("settings.saved")), g();
 		} catch (e) {
 			C(e);
 		} finally {
-			x(!1);
+			b(!1);
 		}
 	};
-	if (m !== void 0) return /* @__PURE__ */ c(U, {
-		error: m,
-		onRetry: _
+	if (d !== void 0) return /* @__PURE__ */ c(U, {
+		error: d,
+		onRetry: g
 	});
-	if (!v || !a) return h ? /* @__PURE__ */ c(g, { label: i("common.loading") }) : /* @__PURE__ */ c("div", {});
-	let k = a.status, A = X.some((e) => v[e] !== a.settings[e]);
-	return /* @__PURE__ */ l(f, {
+	if (!_ || !a) return f ? /* @__PURE__ */ c(x, { label: i("common.loading") }) : /* @__PURE__ */ c("div", {});
+	let O = a.status, te = Y.some((e) => _[e] !== a.settings[e]);
+	return /* @__PURE__ */ l(m, {
 		title: i("settings.title"),
 		headingLevel: 2,
 		children: [
@@ -851,14 +1039,14 @@ function Z() {
 				className: "ss-pc-text",
 				children: i("settings.intro")
 			}),
-			k && /* @__PURE__ */ l("p", {
+			O && /* @__PURE__ */ l("p", {
 				className: "ss-pc-status",
 				children: [/* @__PURE__ */ l("span", { children: [i("settings.status"), ": "] }), /* @__PURE__ */ c(u, {
-					variant: me[k],
-					children: i(`settings.status.${k}`)
+					variant: Re[O],
+					children: i(`settings.status.${O}`)
 				})]
 			}),
-			k === "disconnected" && /* @__PURE__ */ c("p", {
+			O === "disconnected" && /* @__PURE__ */ c("p", {
 				className: "ss-pc-text",
 				children: i("settings.disconnectedNote")
 			}),
@@ -867,9 +1055,9 @@ function Z() {
 				children: [/* @__PURE__ */ c("legend", {
 					className: "ss-visually-hidden",
 					children: i("settings.title")
-				}), X.map((e) => /* @__PURE__ */ c(p, {
+				}), Y.map((e) => /* @__PURE__ */ c(h, {
 					label: i(`settings.trigger.${e}`),
-					checked: v[e],
+					checked: _[e],
 					onChange: (t) => D(e, t.target.checked)
 				}, e))]
 			}),
@@ -887,16 +1075,16 @@ function Z() {
 						reused: w.reusedKnown
 					}) }), /* @__PURE__ */ l("div", {
 						className: "ss-pc-actions",
-						children: [/* @__PURE__ */ c(d, {
+						children: [/* @__PURE__ */ c(p, {
 							variant: "contained-primary",
 							onClick: () => {
-								y({
-									...v,
+								v({
+									..._,
 									everyAccount: !0
 								}), T(void 0);
 							},
 							children: i("settings.costConfirm")
-						}), /* @__PURE__ */ c(d, {
+						}), /* @__PURE__ */ c(p, {
 							variant: "outlined-primary",
 							onClick: () => T(void 0),
 							children: i("common.cancel")
@@ -907,68 +1095,215 @@ function Z() {
 			S !== void 0 && /* @__PURE__ */ c(U, { error: S }),
 			/* @__PURE__ */ c("div", {
 				className: "ss-pc-actions",
-				children: /* @__PURE__ */ c(d, {
+				children: /* @__PURE__ */ c(p, {
 					variant: "contained-primary",
-					disabled: !A || b,
-					onClick: O,
+					disabled: !te || y,
+					onClick: ee,
 					children: i("common.save")
 				})
 			}),
-			/* @__PURE__ */ c(he, {})
+			/* @__PURE__ */ c(ze, {})
+		]
+	});
+}
+//#endregion
+//#region src/screens/DashboardScreens.tsx
+var Ve = { choice: "last_30_days" };
+function He() {
+	let [e, t] = o(Ve), n = e.choice !== "custom" || !!e.from && !!e.to && e.from <= e.to;
+	return [
+		e,
+		t,
+		i(() => n ? te(e) : void 0, [e, n])
+	];
+}
+function X({ sections: e, showStore: n }) {
+	let r = L(), i = Se(), [a, o, s] = He(), { data: l, error: u, loading: d, reload: f } = W(t(() => s ? r.getManager(s) : new Promise(() => void 0), [r, s]));
+	return /* @__PURE__ */ c(v, {
+		data: l ?? null,
+		period: a,
+		onPeriodChange: o,
+		loading: d,
+		error: u === void 0 ? void 0 : i(u),
+		onRetry: f,
+		sections: e,
+		showStore: n
+	});
+}
+function Ue() {
+	return /* @__PURE__ */ c(X, { showStore: !0 });
+}
+function We() {
+	return /* @__PURE__ */ c(X, { sections: ["traffic"] });
+}
+function Ge() {
+	return /* @__PURE__ */ c(X, { sections: ["audience"] });
+}
+var Ke = (e) => (e ?? []).map((e) => ({
+	key: e.method,
+	label: e.method,
+	value: e.orders
+}));
+function qe({ block: e }) {
+	let t = z(), n = e.orders, r = (t) => e.locked?.includes(t) ?? !1, i = (e) => e === "unattributed" ? t("orders.unattributedChannel") : e.replace(/_/g, " "), a = [
+		[t("orders.total"), n.total],
+		[t("orders.completed"), n.completed],
+		[t("orders.pending"), n.pending],
+		[t("orders.cancelled"), n.cancelled],
+		[t("orders.refunded"), n.refunded],
+		[t("orders.repeat"), n.repeat],
+		[t("orders.attributed"), n.attributed],
+		[t("orders.unattributed"), n.unattributed],
+		[t("orders.itemsSold"), e.itemsSold],
+		[t("orders.distinctProducts"), e.distinctProducts],
+		[t("orders.abandoned"), e.carts?.abandoned]
+	];
+	return /* @__PURE__ */ l(s, { children: [/* @__PURE__ */ l("div", {
+		className: "ss-manager-kpis",
+		children: [
+			a.map(([e, t]) => /* @__PURE__ */ c(_, {
+				label: e,
+				value: t
+			}, e)),
+			/* @__PURE__ */ c(_, {
+				label: t("orders.abandonedShare"),
+				value: e.carts?.shareOfCarts,
+				format: "percent"
+			}),
+			/* @__PURE__ */ c(_, {
+				label: t("orders.revenue"),
+				value: e.revenue,
+				format: "money",
+				locked: r("revenue")
+			}),
+			/* @__PURE__ */ c(_, {
+				label: t("orders.aov"),
+				value: e.aov,
+				format: "money",
+				locked: r("aov")
+			})
+		]
+	}), /* @__PURE__ */ l("div", {
+		className: "ss-manager-grid",
+		children: [
+			/* @__PURE__ */ l("div", { children: [/* @__PURE__ */ c("h4", {
+				className: "ss-manager-sub",
+				children: t("orders.byChannel")
+			}), /* @__PURE__ */ c(d, { items: (e.channels ?? []).map((e) => ({
+				key: e.channel,
+				label: i(e.channel),
+				value: e.orders
+			})) })] }),
+			!r("by_class") && (e.byClass?.length ?? 0) > 0 && /* @__PURE__ */ l("div", { children: [/* @__PURE__ */ c("h4", {
+				className: "ss-manager-sub",
+				children: t("orders.byClass")
+			}), /* @__PURE__ */ c(b, { slices: (e.byClass ?? []).map((e) => ({
+				key: e.class,
+				label: t(`session.class.${e.class}`),
+				value: e.orders
+			})) })] }),
+			/* @__PURE__ */ l("div", { children: [/* @__PURE__ */ c("h4", {
+				className: "ss-manager-sub",
+				children: t("orders.products")
+			}), /* @__PURE__ */ c(d, {
+				maxItems: 10,
+				items: (e.products ?? []).map((e, t) => ({
+					key: e.productId ?? String(t),
+					label: e.name,
+					value: e.quantity
+				}))
+			})] }),
+			/* @__PURE__ */ l("div", { children: [/* @__PURE__ */ c("h4", {
+				className: "ss-manager-sub",
+				children: t("orders.payments")
+			}), /* @__PURE__ */ c(d, { items: Ke(e.payments) })] }),
+			/* @__PURE__ */ l("div", { children: [/* @__PURE__ */ c("h4", {
+				className: "ss-manager-sub",
+				children: t("orders.shipping")
+			}), /* @__PURE__ */ c(d, { items: Ke(e.shipping) })] })
+		]
+	})] });
+}
+function Je() {
+	let e = L(), n = z(), [r, i, a] = He(), { data: o, error: s, loading: u, reload: d } = W(t(() => a ? e.getPixelOrders(a) : new Promise(() => void 0), [e, a]));
+	return /* @__PURE__ */ l("div", {
+		className: "ss-manager",
+		children: [
+			/* @__PURE__ */ c("div", {
+				className: "ss-manager-toolbar",
+				children: /* @__PURE__ */ c(y, {
+					value: r,
+					onChange: i
+				})
+			}),
+			s !== void 0 && /* @__PURE__ */ c(U, {
+				error: s,
+				onRetry: d
+			}),
+			/* @__PURE__ */ c(f, {
+				title: n("orders.title"),
+				state: u && !o || (o?.orders.total ?? 0) === 0 ? "empty" : "ready",
+				emptyText: n(u && !o ? "common.loading" : "orders.empty"),
+				children: o && /* @__PURE__ */ c(qe, { block: o })
+			})
 		]
 	});
 }
 //#endregion
 //#region src/screens/StoreDashboard.tsx
-var ge = [
+var Ye = [
 	"overview",
 	"profiles",
 	"segments",
 	"settings"
 ];
-function Q({ level: e }) {
-	let t = V();
+function Xe(e) {
+	let t = R();
+	return e ?? ((e) => t.navigate(P(e)));
+}
+function Z({ level: e }) {
+	let t = z();
 	return e ? /* @__PURE__ */ c(u, {
 		variant: e,
 		children: t(`level.${e}`)
 	}) : null;
 }
-function _e({ openProfile: e }) {
-	let n = z(), r = V(), { data: i, error: a, loading: o, reload: s } = W(t(() => n.getOverview(), [n]));
-	if (a !== void 0) return /* @__PURE__ */ c(U, {
-		error: a,
-		onRetry: s
+function Q(e) {
+	let n = Xe(e.openProfile), r = L(), i = z(), { data: a, error: o, loading: s, reload: u } = W(t(() => r.getOverview(), [r]));
+	if (o !== void 0) return /* @__PURE__ */ c(U, {
+		error: o,
+		onRetry: u
 	});
-	if (!i) return o ? /* @__PURE__ */ c(g, { label: r("common.loading") }) : /* @__PURE__ */ c("div", {});
-	let u = (e) => e ?? r("overview.fewerThanFive"), p = [
+	if (!a) return s ? /* @__PURE__ */ c(x, { label: i("common.loading") }) : /* @__PURE__ */ c("div", {});
+	let d = (e) => e ?? i("overview.fewerThanFive"), f = [
 		{
 			key: "externalId",
-			header: r("overview.column.order"),
-			render: (t) => /* @__PURE__ */ c(d, {
+			header: i("overview.column.order"),
+			render: (e) => /* @__PURE__ */ c(p, {
 				variant: "link",
-				"aria-label": r("overview.viewOrder", { id: t.externalId }),
-				onClick: () => e({
+				"aria-label": i("overview.viewOrder", { id: e.externalId }),
+				onClick: () => n({
 					kind: "order",
-					externalId: t.externalId
+					externalId: e.externalId
 				}),
-				children: t.externalId
+				children: e.externalId
 			})
 		},
 		{
 			key: "placedAt",
-			header: r("overview.column.placed"),
-			render: (e) => I(e.placedAt)
+			header: i("overview.column.placed"),
+			render: (e) => F(e.placedAt)
 		},
 		{
 			key: "total",
-			header: r("overview.column.total"),
+			header: i("overview.column.total"),
 			align: "end",
-			render: (e) => ne(e.total, e.currency)
+			render: (e) => fe(e.total, e.currency)
 		},
 		{
 			key: "labels",
-			header: r("overview.column.labels"),
-			render: (e) => /* @__PURE__ */ c(H, { labels: e.labels })
+			header: i("overview.column.labels"),
+			render: (e) => /* @__PURE__ */ c(B, { labels: e.labels })
 		}
 	];
 	return /* @__PURE__ */ l("div", {
@@ -976,117 +1311,171 @@ function _e({ openProfile: e }) {
 		children: [/* @__PURE__ */ l("div", {
 			className: "ss-pc-stats",
 			children: [
-				/* @__PURE__ */ c(f, {
-					title: r("overview.checkedCustomers"),
+				/* @__PURE__ */ c(m, {
+					title: i("overview.checkedCustomers"),
 					headingLevel: 3,
 					children: /* @__PURE__ */ c("p", {
 						className: "ss-pc-stat",
-						children: u(i.checkedCustomers)
+						children: d(a.checkedCustomers)
 					})
 				}),
-				/* @__PURE__ */ c(f, {
-					title: r("overview.checkedOrders"),
+				/* @__PURE__ */ c(m, {
+					title: i("overview.checkedOrders"),
 					headingLevel: 3,
 					children: /* @__PURE__ */ c("p", {
 						className: "ss-pc-stat",
-						children: u(i.checkedOrders)
+						children: d(a.checkedOrders)
 					})
 				}),
-				/* @__PURE__ */ c(f, {
-					title: r("overview.businessBuyers"),
+				/* @__PURE__ */ c(m, {
+					title: i("overview.businessBuyers"),
 					headingLevel: 3,
 					children: /* @__PURE__ */ c("p", {
 						className: "ss-pc-stat",
-						children: u(i.businessBuyers)
+						children: d(a.businessBuyers)
 					})
 				})
 			]
-		}), /* @__PURE__ */ c(f, {
-			title: r("overview.riskyOrders"),
+		}), /* @__PURE__ */ c(m, {
+			title: i("overview.riskyOrders"),
 			headingLevel: 3,
 			hideWhenEmpty: !1,
-			children: /* @__PURE__ */ c(x, {
-				caption: r("overview.riskyOrdersCaption"),
-				columns: p,
-				rows: i.riskyOrders,
+			children: /* @__PURE__ */ c(D, {
+				caption: i("overview.riskyOrdersCaption"),
+				columns: f,
+				rows: a.riskyOrders,
 				getRowKey: (e) => e.externalId,
-				empty: r("overview.riskyOrdersEmpty")
+				empty: i("overview.riskyOrdersEmpty")
 			})
 		})]
 	});
 }
-var $ = 20;
-function ve({ openProfile: e }) {
-	let n = z(), r = V(), [i, a] = o(1), { data: s, error: l, loading: u, reload: f } = W(t(() => n.listCheckedCustomers(i, $), [n, i]));
-	if (l !== void 0) return /* @__PURE__ */ c(U, {
-		error: l,
-		onRetry: f
+var Ze = 20;
+function Qe({ row: e, openProfile: t }) {
+	let n = z();
+	return /* @__PURE__ */ l("span", {
+		className: "ss-pc-customer",
+		children: [e.avatarUrl ? /* @__PURE__ */ c("img", {
+			className: "ss-pc-avatar",
+			src: e.avatarUrl,
+			alt: "",
+			width: 32,
+			height: 32
+		}) : /* @__PURE__ */ c("span", {
+			className: "ss-pc-avatar ss-pc-avatar-initials",
+			"aria-hidden": "true",
+			children: ye(e.name, e.externalId)
+		}), /* @__PURE__ */ c(p, {
+			variant: "link",
+			"aria-label": n("profiles.open", { id: e.externalId }),
+			onClick: () => t({
+				kind: "customer",
+				externalId: e.externalId
+			}),
+			children: e.name ?? e.externalId
+		})]
 	});
-	if (!s) return u ? /* @__PURE__ */ c(g, { label: r("common.loading") }) : /* @__PURE__ */ c("div", {});
-	let p = [
+}
+function $e({ row: e }) {
+	let t = z(), n = e.fraudRisk ?? V(e.health.fraudLevel);
+	return n ? /* @__PURE__ */ c(S, {
+		level: H[n],
+		label: t(`fraud.${n}`)
+	}) : null;
+}
+function $(e) {
+	let n = Xe(e.openProfile), r = L(), i = z(), [a, s] = o(1), { data: d, error: f, loading: p, reload: m } = W(t(() => r.listCheckedCustomers(a, Ze), [r, a]));
+	if (f !== void 0) return /* @__PURE__ */ c(U, {
+		error: f,
+		onRetry: m
+	});
+	if (!d) return p ? /* @__PURE__ */ c(x, { label: i("common.loading") }) : /* @__PURE__ */ c("div", {});
+	let h = [
 		{
 			key: "externalId",
-			header: r("profiles.column.customer"),
-			render: (t) => /* @__PURE__ */ c(d, {
-				variant: "link",
-				"aria-label": r("profiles.open", { id: t.externalId }),
-				onClick: () => e({
-					kind: "customer",
-					externalId: t.externalId
-				}),
-				children: t.externalId
+			header: i("profiles.column.customer"),
+			render: (e) => /* @__PURE__ */ c(Qe, {
+				row: e,
+				openProfile: n
 			})
 		},
 		{
 			key: "email",
-			header: r("profiles.column.email"),
-			render: (e) => /* @__PURE__ */ c(Q, { level: e.health.email })
+			header: i("profiles.column.email"),
+			render: (e) => /* @__PURE__ */ c(Z, { level: e.health.email })
 		},
 		{
 			key: "phone",
-			header: r("profiles.column.phone"),
-			render: (e) => /* @__PURE__ */ c(Q, { level: e.health.phone })
+			header: i("profiles.column.phone"),
+			render: (e) => /* @__PURE__ */ c(Z, { level: e.health.phone })
 		},
 		{
-			key: "fraudLevel",
-			header: r("profiles.column.fraud"),
-			render: (e) => /* @__PURE__ */ c(Q, { level: e.health.fraudLevel })
+			key: "fraudRisk",
+			header: i("profiles.column.fraud"),
+			render: (e) => /* @__PURE__ */ c($e, { row: e })
 		},
 		{
 			key: "digitalPresence",
-			header: r("profiles.column.presence"),
-			render: (e) => /* @__PURE__ */ c(Q, { level: e.health.digitalPresence })
+			header: i("profiles.column.presence"),
+			render: (e) => /* @__PURE__ */ c(Z, { level: e.health.digitalPresence })
 		},
 		{
 			key: "labels",
-			header: r("profiles.column.labels"),
-			render: (e) => /* @__PURE__ */ c(H, { labels: e.labels })
+			header: i("profiles.column.labels"),
+			render: (e) => /* @__PURE__ */ c(B, { labels: e.labels })
 		},
 		{
-			key: "checkedAt",
-			header: r("profiles.column.checked"),
-			render: (e) => I(e.checkedAt)
+			key: "segment",
+			header: i("profiles.column.segment"),
+			render: (e) => e.mainSegment ? `${e.mainSegment.name} ${ve(e.mainSegment.share)}` : i("profiles.noSegment")
 		}
 	];
-	return /* @__PURE__ */ c(x, {
-		caption: r("profiles.caption"),
-		columns: p,
-		rows: s.items,
-		getRowKey: (e) => e.externalId,
-		pageSize: $,
-		page: i,
-		onPageChange: a,
-		totalRecords: s.total,
-		empty: /* @__PURE__ */ c(m, { title: r("profiles.empty") })
+	return /* @__PURE__ */ l("div", {
+		className: "ss-pc-checks",
+		children: [d.segments && /* @__PURE__ */ l("section", {
+			className: "ss-pc-segments-summary",
+			"aria-label": i("checks.segmentsSummary"),
+			children: [/* @__PURE__ */ l("h3", {
+				className: "ss-pc-heading",
+				children: [
+					i("checks.segmentsSummary"),
+					": ",
+					i("checks.segmentsCount", { count: d.segments.length })
+				]
+			}), d.segments.length === 0 ? /* @__PURE__ */ c("p", {
+				className: "ss-pc-muted",
+				children: i("checks.segmentsNone")
+			}) : /* @__PURE__ */ c("ul", {
+				className: "ss-pc-labels",
+				children: d.segments.map((e) => /* @__PURE__ */ c("li", { children: /* @__PURE__ */ c(u, {
+					variant: "neutral",
+					children: e.people === void 0 ? e.name : i("checks.segmentPeople", {
+						name: e.name,
+						people: e.people
+					})
+				}) }, e.id))
+			})]
+		}), /* @__PURE__ */ c(D, {
+			caption: i("profiles.caption"),
+			columns: h,
+			rows: d.items,
+			getRowKey: (e) => e.externalId,
+			pageSize: Ze,
+			page: a,
+			onPageChange: s,
+			totalRecords: d.total,
+			empty: /* @__PURE__ */ c(g, { title: i("profiles.empty") })
+		})]
 	});
 }
-function ye() {
-	let e = z(), n = V(), { data: r, error: i, loading: a, reload: o } = W(t(() => e.listSegments(), [e]));
+var et = $;
+function tt() {
+	let e = L(), n = z(), { data: r, error: i, loading: a, reload: o } = W(t(() => e.listSegments(), [e]));
 	if (i !== void 0) return /* @__PURE__ */ c(U, {
 		error: i,
 		onRetry: o
 	});
-	if (!r) return a ? /* @__PURE__ */ c(g, { label: n("common.loading") }) : /* @__PURE__ */ c("div", {});
+	if (!r) return a ? /* @__PURE__ */ c(x, { label: n("common.loading") }) : /* @__PURE__ */ c("div", {});
 	let s = [{
 		key: "name",
 		header: n("segments.column.name")
@@ -1099,57 +1488,56 @@ function ye() {
 	return /* @__PURE__ */ l("div", { children: [/* @__PURE__ */ c("p", {
 		className: "ss-pc-text",
 		children: n("segments.editInSocialScore")
-	}), /* @__PURE__ */ c(x, {
+	}), /* @__PURE__ */ c(D, {
 		caption: n("segments.caption"),
 		columns: s,
 		rows: r,
 		getRowKey: (e) => e.id,
-		empty: /* @__PURE__ */ c(m, { title: n("segments.empty") })
+		empty: /* @__PURE__ */ c(g, { title: n("segments.empty") })
 	})] });
 }
-function be({ initialProfile: e, initialTab: t = "overview" }) {
-	let n = V(), [r, i] = o(t), [a, s] = o(e);
-	return a ? /* @__PURE__ */ c(Y, {
-		kind: a.kind,
-		externalId: a.externalId,
-		onBack: () => s(void 0)
+function nt(e, t) {
+	switch (e) {
+		case "overview": return /* @__PURE__ */ c(Q, { openProfile: t });
+		case "profiles":
+		case "checks": return /* @__PURE__ */ c($, { openProfile: t });
+		case "segments": return /* @__PURE__ */ c(tt, {});
+		case "settings": return /* @__PURE__ */ c(Be, {});
+		case "dashboard": return /* @__PURE__ */ c(Ue, {});
+		case "traffic": return /* @__PURE__ */ c(We, {});
+		case "orders": return /* @__PURE__ */ c(Je, {});
+		case "audience": return /* @__PURE__ */ c(Ge, {});
+		default: return /* @__PURE__ */ c("div", {});
+	}
+}
+function rt({ initialProfile: e, initialTab: t = "overview", tabs: n = Ye }) {
+	let r = z(), [i, a] = o(n.includes(t) ? t : n[0] ?? "overview"), [s, u] = o(e);
+	return s ? /* @__PURE__ */ c(Le, {
+		kind: s.kind,
+		externalId: s.externalId,
+		onBack: () => u(void 0)
 	}) : /* @__PURE__ */ l("div", {
 		className: "ss-pc-dashboard",
 		children: [/* @__PURE__ */ c("h1", {
 			className: "ss-pc-heading",
-			children: n("dashboard.title")
-		}), /* @__PURE__ */ l(S, {
-			value: r,
-			onValueChange: i,
-			children: [
-				/* @__PURE__ */ c(y, {
-					"aria-label": n("dashboard.tabs"),
-					children: ge.map((e) => /* @__PURE__ */ c(v, {
-						value: e,
-						children: n(`dashboard.tab.${e}`)
-					}, e))
-				}),
-				/* @__PURE__ */ c(b, {
-					value: "overview",
-					children: /* @__PURE__ */ c(_e, { openProfile: s })
-				}),
-				/* @__PURE__ */ c(b, {
-					value: "profiles",
-					children: /* @__PURE__ */ c(ve, { openProfile: s })
-				}),
-				/* @__PURE__ */ c(b, {
-					value: "segments",
-					children: /* @__PURE__ */ c(ye, {})
-				}),
-				/* @__PURE__ */ c(b, {
-					value: "settings",
-					children: /* @__PURE__ */ c(Z, {})
-				})
-			]
+			children: r("dashboard.title")
+		}), /* @__PURE__ */ l(ee, {
+			value: i,
+			onValueChange: a,
+			children: [/* @__PURE__ */ c(T, {
+				"aria-label": r("dashboard.tabs"),
+				children: n.map((e) => /* @__PURE__ */ c(w, {
+					value: e,
+					children: r(`dashboard.tab.${e}`)
+				}, e))
+			}), n.map((e) => /* @__PURE__ */ c(E, {
+				value: e,
+				children: nt(e, u)
+			}, e))]
 		})]
 	});
 }
 //#endregion
-export { M as ApiClient, O as ApiError, ce as CheckPanel, le as ConnectScreen, te as PluginProvider, Y as ProfileView, Z as SettingsScreen, be as StoreDashboard, k as batchIdMap, P as messages, F as profilePath };
+export { le as ApiClient, j as ApiError, Ge as AudienceTab, Oe as CheckPanel, $ as ChecksTab, ke as ConnectScreen, Ue as ManagerTab, Je as OrdersTab, Q as OverviewTab, de as PluginProvider, Le as ProfileView, et as ProfilesTab, tt as SegmentsTab, Be as SettingsScreen, rt as StoreDashboard, We as TrafficTab, ae as batchIdMap, N as messages, P as profilePath };
 
 //# sourceMappingURL=index.js.map

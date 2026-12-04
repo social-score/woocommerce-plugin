@@ -2,10 +2,8 @@
 namespace SocialScore\Tests\Unit;
 
 use Brain\Monkey\Functions;
-use SocialScore\Bot_Settings;
 use SocialScore\Bot_Stats;
 use SocialScore\Not_Human;
-use SocialScore\Pixel;
 use SocialScore\Reports_Page;
 use SocialScore\Tests\TestCase;
 
@@ -202,8 +200,8 @@ class ReportsPageTest extends TestCase {
 		$this->assertSame( array(), $this->http );
 	}
 
-	public function test_the_page_shows_traffic_the_mode_form_and_the_warnings_when_the_pixel_is_on() {
-		$this->http_responder = fn( $url ) => false !== strpos( $url, '/pixel/report' )
+	private function pixel_on() {
+		return fn( $url ) => false !== strpos( $url, '/pixel/report' )
 			? self::response( 200, $this->report() )
 			: self::response(
 				200,
@@ -214,262 +212,127 @@ class ReportsPageTest extends TestCase {
 					'bot_mode'    => 'block',
 				)
 			);
-		$html                 = $this->render();
-		$this->assertStringContainsString( 'By kind of visitor', $html );
-		$this->assertStringContainsString( 'By channel', $html );
-		$this->assertStringContainsString( 'name="bot_mode" value="block" checked="checked"', $html );
-		$this->assertStringContainsString( 'name="bot_mode" value="flag" />', $html );
-		$this->assertStringContainsString( 'Warnings', $html );
 	}
 
-	public function test_without_the_pixel_the_mode_form_is_not_offered() {
-		$this->http_responder = fn( $url ) => false !== strpos( $url, '/pixel/report' )
-			? self::response( 403, array( 'detail' => 'permission_required' ) )
-			: self::response(
-				200,
-				array(
-					'enabled'     => false,
-					'site_id'     => '',
-					'snippet_url' => 'x',
-				)
-			);
+	public function test_agentic_commerce_puts_traffic_and_kind_of_visitor_side_by_side_then_channel_bad_bots_and_warnings() {
+		$this->http_responder = $this->pixel_on();
+		$html                 = $this->render();
+		$this->assertStringContainsString( 'Agentic commerce', $html, 'the first tab' );
+		$this->assertStringContainsString( 'socialscore-columns', $html );
+		$traffic = strpos( $html, '<h2>Traffic</h2>' );
+		$kind    = strpos( $html, '<h2>By kind of visitor</h2>' );
+		$channel = strpos( $html, '<h2>By channel</h2>' );
+		$bots    = strpos( $html, '<h2>Bad bots</h2>' );
+		$warn    = strpos( $html, '<h2>Warnings</h2>' );
+		$this->assertTrue( $traffic < $kind && $kind < $channel && $channel < $bots && $bots < $warn, 'sections in the order of the menu text' );
+		$this->assertSame( 1, preg_match( '/<div class="socialscore-columns">.*<h2>Traffic<\/h2>.*<h2>By kind of visitor<\/h2>.*<\/div><section class="socialscore-card"><h2>By channel/s', $html ), 'Traffic and By kind of visitor share one row' );
+	}
+
+	public function test_the_page_no_longer_holds_the_forms_or_disconnect() {
+		$this->http_responder = $this->pixel_on();
 		$html                 = $this->render();
 		$this->assertStringNotContainsString( 'name="bot_mode"', $html );
+		$this->assertStringNotContainsString( 'name="trusted_proxies"', $html );
+		$this->assertStringNotContainsString( 'Disconnect', $html );
+		$this->assertStringContainsString( 'page=socialscore-settings', $html, 'it points to Settings for the bad-bot mode' );
+	}
+
+	public function test_a_report_error_is_shown_in_place_of_the_numbers() {
+		$this->http_responder = fn() => self::response( 403, array( 'detail' => 'permission_required' ) );
+		$html                 = $this->render();
 		$this->assertStringContainsString( 'may not read results', $html );
+		$this->assertStringNotContainsString( 'socialscore-columns', $html );
 	}
 
-	// Saving the mode ------------------------------------------------------------------------------------------------
-
-	private function save( $mode ) {
-		$_POST['bot_mode'] = $mode;
-		Functions\when( 'check_admin_referer' )->justReturn( 1 );
-		$to = null;
-		Functions\when( 'wp_safe_redirect' )->alias(
-			function ( $url ) use ( &$to ) {
-				$to = $url;
-				throw new \RuntimeException( 'exit' );
-			}
-		);
-		try {
-			( new Reports_Page() )->save_mode();
-		} catch ( \RuntimeException $e ) {
-			unset( $_POST['bot_mode'] );
-			return $to;
-		}
-		return null;
+	public function test_series_show_a_bar_and_the_share_of_sessions() {
+		$html = Reports_Page::series_html( $this->report(), 'Kind', Reports_Page::class_labels() );
+		$this->assertStringContainsString( 'socialscore-bar-human', $html );
+		$this->assertStringContainsString( 'width:84%', $html, '800 of 951 sessions' );
+		$this->assertStringContainsString( 'socialscore-bar-bad_bot', $html );
+		$this->assertStringContainsString( '84%', $html );
+		$this->assertStringNotContainsString( '<script>', $html );
 	}
 
-	public function test_saving_a_mode_patches_socialscore_where_the_decision_is_kept_and_drops_the_cached_state() {
-		$this->http_responder = function ( $url, $args ) {
-			return 'PATCH' === $args['method']
-				? self::response(
-					200,
-					array(
-						'enabled'     => true,
-						'site_id'     => self::SITE,
-						'snippet_url' => 'x',
-						'bot_mode'    => 'block',
-					)
-				)
-				: self::response(
-					200,
-					array(
-						'enabled'     => true,
-						'site_id'     => self::SITE,
-						'snippet_url' => 'x',
-						'bot_mode'    => 'flag',
-					)
-				);
-		};
-		$to                   = $this->save( 'block' );
-		$patch                = array_values( array_filter( $this->http, fn( $r ) => 'PATCH' === $r['args']['method'] ) );
-		$this->assertCount( 1, $patch );
-		$this->assertStringEndsWith( '/api/v2/stores/42/pixel', $patch[0]['url'] );
-		$this->assertSame(
-			array(
-				'enabled'  => true,
-				'bot_mode' => 'block',
+	public function test_the_tabs_are_agentic_commerce_actions_summary_and_transaction_summary() {
+		$this->assertSame( array( 'agentic', 'actions', 'transactions' ), array_keys( Reports_Page::tabs() ) );
+		$this->assertSame( array( 'Agentic commerce', 'Actions summary', 'Transaction summary' ), array_values( Reports_Page::tabs() ) );
+		$this->assertSame( 'agentic', Reports_Page::tab( 'bogus' ) );
+		$this->assertSame( 'actions', Reports_Page::tab( 'actions' ) );
+		$nav = Reports_Page::nav_html( 'transactions' );
+		$this->assertStringContainsString( 'tab=actions', $nav );
+		$this->assertSame( 1, substr_count( $nav, 'nav-tab-active' ) );
+	}
+
+	private function actions_answer() {
+		return array(
+			'alerts'         => array(
+				'active'     => 3,
+				'firings'    => 12,
+				'by_trigger' => array(
+					array( 'trigger' => 'risk_fraud_score', 'firings' => 7 ),
+					array( 'trigger' => '<b>x</b>', 'firings' => 5 ),
+				),
 			),
-			json_decode( $patch[0]['args']['body'], true )
+			'custom_signals' => array( 'active' => 2, 'matched_people' => 40 ),
+			'popups'         => array( 'active' => 1, 'shown' => 300, 'redeemed' => 15, 'opted_out' => 4, 'conversion' => 0.05 ),
 		);
-		$this->assertStringContainsString( 'socialscore_mode=saved', $to );
-		$this->assertArrayNotHasKey( Pixel::TRANSIENT . md5( '42' ), $this->transients );
 	}
 
-	public function test_a_mode_that_is_not_one_of_the_three_is_refused_before_any_request() {
-		$this->http_responder                               = fn() => self::response(
-			200,
-			array(
-				'enabled'     => true,
-				'site_id'     => self::SITE,
-				'snippet_url' => 'x',
-			)
+	private function transactions_answer() {
+		return array(
+			'checks'    => 88,
+			'charged'   => array( 'EUR' => 12.5 ),
+			'by_source' => array( array( 'source' => 'woocommerce_plugin', 'checks' => 60 ), array( 'source' => 'dashboard', 'checks' => 28 ) ),
+			'warnings'  => array( 'open' => 6, 'reviewed' => 9 ),
 		);
-		$this->transients[ Pixel::TRANSIENT . md5( '42' ) ] = array(
-			'enabled'  => true,
-			'site_id'  => self::SITE,
-			'bot_mode' => 'flag',
-			'level2'   => false,
-		);
-		$to = $this->save( 'ban' );
-		$this->assertStringContainsString( 'socialscore_mode=invalid', $to );
-		$this->assertSame( array(), $this->http );
 	}
 
-	public function test_saving_is_refused_while_the_pixel_is_off_and_a_403_from_socialscore_is_shown() {
-		$this->transients[ Pixel::TRANSIENT . md5( '42' ) ] = array(
-			'enabled'  => false,
-			'site_id'  => '',
-			'bot_mode' => 'flag',
-			'level2'   => false,
-		);
-		$this->assertStringContainsString( 'socialscore_mode=off', $this->save( 'block' ) );
-
-		$this->transients[ Pixel::TRANSIENT . md5( '42' ) ] = array(
-			'enabled'  => true,
-			'site_id'  => self::SITE,
-			'bot_mode' => 'flag',
-			'level2'   => false,
-		);
-		$this->http_responder                               = fn() => self::response( 403, array( 'detail' => 'permission_required' ) );
-		$this->assertStringContainsString( 'socialscore_mode=denied', $this->save( 'block' ) );
+	public function test_the_actions_summary_tab_asks_the_store_key_route_and_shows_the_numbers() {
+		$_GET['tab']          = 'actions';
+		$_GET['period']       = 'last_7_days';
+		$this->http_responder = fn() => self::response( 200, $this->actions_answer() );
+		$html                 = $this->render();
+		unset( $_GET['tab'], $_GET['period'] );
+		$this->assertCount( 1, $this->http );
+		$this->assertStringEndsWith( '/api/v2/stores/42/actions/summary?period=last_7_days', $this->http[0]['url'] );
+		$this->assertSame( 'sk_test_secret_key', $this->http[0]['args']['headers']['X-API-KEY'] );
+		$this->assertStringContainsString( '<td>Active alerts</td><td>3</td>', $html );
+		$this->assertStringContainsString( '<td>Times an alert fired</td><td>12</td>', $html );
+		$this->assertStringContainsString( '<td>risk fraud score</td><td>7</td>', $html );
+		$this->assertStringContainsString( '<td>People who matched</td><td>40</td>', $html );
+		$this->assertStringContainsString( '<td>Shown</td><td>300</td>', $html );
+		$this->assertStringContainsString( '<td>Offers used</td><td>15</td>', $html );
+		$this->assertStringContainsString( '<td>Asked not to see offers</td><td>4</td>', $html );
+		$this->assertStringContainsString( '5.0%', $html );
+		$this->assertStringNotContainsString( '<b>x</b>', $html, 'values from the API are escaped' );
+		$this->assertStringContainsString( 'https://app.socialscore.io/actions/summary', $html );
 	}
 
-	public function test_the_form_carries_a_nonce_and_posts_to_admin_post() {
-		$html = Reports_Page::mode_form_html( 'flag' );
-		$this->assertStringContainsString( 'admin-post.php', $html );
-		$this->assertStringContainsString( 'name="_wpnonce" value="nonce123"', $html );
-		$this->assertStringContainsString( 'name="action" value="socialscore_bot_mode"', $html );
+	public function test_the_transaction_summary_tab_shows_checks_charged_sources_and_warnings() {
+		$_GET['tab']          = 'transactions';
+		$this->http_responder = fn() => self::response( 200, $this->transactions_answer() );
+		$html                 = $this->render();
+		unset( $_GET['tab'] );
+		$this->assertStringEndsWith( '/api/v2/stores/42/transactions/summary?period=last_30_days', $this->http[0]['url'] );
+		$this->assertStringContainsString( '<td>Checks run</td><td>88</td>', $html );
+		$this->assertStringContainsString( '<td>Charged</td><td>EUR 12.50</td>', $html );
+		$this->assertStringContainsString( '<td>Warnings still open</td><td>6</td>', $html );
+		$this->assertStringContainsString( '<td>Warnings reviewed</td><td>9</td>', $html );
+		$this->assertStringContainsString( '<td>woocommerce plugin</td><td>60</td>', $html );
+		$this->assertStringContainsString( 'https://app.socialscore.io/transactions/summary', $html );
 	}
 
-	// The proxy settings -----------------------------------------------------------------------------------------------
-
-	public function test_the_page_shows_the_proxy_form_with_the_stored_values_and_a_nonce() {
-		Bot_Settings::save( true, "198.51.100.0/24\n203.0.113.9", 'X-Real-IP' );
-		$html = Reports_Page::proxy_form_html();
-		$this->assertStringContainsString( 'name="behind_cloudflare" value="1" checked="checked"', $html );
-		$this->assertStringContainsString( "198.51.100.0/24\n203.0.113.9/32", $html );
-		$this->assertStringContainsString( 'value="X-Real-IP"', $html );
-		$this->assertStringContainsString( 'name="_wpnonce" value="nonce123"', $html );
-		$this->assertStringContainsString( 'name="action" value="socialscore_bot_proxy"', $html );
-		$this->assertStringContainsString( 'Authenticated Origin Pulls', $html, 'the condition for Cloudflare is said on the form' );
-	}
-
-	public function test_the_default_is_not_behind_cloudflare_and_no_trusted_proxy() {
-		$html = Reports_Page::proxy_form_html();
-		$this->assertStringNotContainsString( 'checked="checked"', $html );
-		$this->assertStringContainsString( 'value="X-Forwarded-For"', $html );
-	}
-
-	private function save_proxy( array $post ) {
-		foreach ( $post as $k => $v ) {
-			$_POST[ $k ] = $v;
-		}
-		Functions\when( 'check_admin_referer' )->justReturn( 1 );
-		Functions\when( 'sanitize_textarea_field' )->alias( fn( $t ) => trim( strip_tags( (string) $t ) ) );
-		$to = null;
-		Functions\when( 'wp_safe_redirect' )->alias(
-			function ( $url ) use ( &$to ) {
-				$to = $url;
-				throw new \RuntimeException( 'exit' );
-			}
-		);
-		try {
-			( new Reports_Page() )->save_proxy();
-		} catch ( \RuntimeException $e ) {
-			$_POST = array();
-			return $to;
-		}
-		return null;
-	}
-
-	public function test_saving_the_proxy_settings_keeps_valid_ranges_only() {
-		$to = $this->save_proxy(
-			array(
-				'behind_cloudflare' => '1',
-				'trusted_proxies'   => "198.51.100.0/24\n<b>x</b>\n999.9.9.9",
-				'proxy_header'      => 'X-Forwarded-For',
-			)
-		);
-		$this->assertStringContainsString( 'socialscore_mode=proxy_saved', $to );
-		$s = Bot_Settings::get();
-		$this->assertTrue( $s['behind_cloudflare'] );
-		$this->assertSame( array( '198.51.100.0/24' ), $s['trusted_proxies'] );
-		$this->save_proxy(
-			array(
-				'trusted_proxies' => '',
-				'proxy_header'    => '',
-			)
-		);
-		$this->assertFalse( Bot_Settings::get()['behind_cloudflare'], 'an unchecked box is off' );
-	}
-
-	public function test_a_shop_manager_cannot_change_the_proxy_settings_only_an_administrator_can() {
-		Functions\when( 'current_user_can' )->alias( fn( $cap ) => 'manage_woocommerce' === $cap );
-		Functions\when( 'wp_die' )->alias(
-			function () {
-				throw new \RuntimeException( 'denied' );
-			}
-		);
-		$_POST = array( 'trusted_proxies' => '0.0.0.0/0' );
-		try {
-			( new Reports_Page() )->save_proxy();
-			$this->fail( 'a shop manager must be refused' );
-		} catch ( \RuntimeException $e ) {
-			$this->assertSame( 'denied', $e->getMessage() );
-		}
-		$_POST = array();
-		$this->assertSame( array(), Bot_Settings::get()['trusted_proxies'] );
-		// The form is not offered to a shop manager on the page either.
-		Functions\when( 'is_wp_error' )->alias( fn( $t ) => $t instanceof \WP_Error );
-		$this->http_responder = fn() => self::response(
-			200,
-			array(
-				'enabled'     => true,
-				'site_id'     => self::SITE,
-				'snippet_url' => 'x',
-			)
-		);
-		ob_start();
-		( new Reports_Page() )->render();
-		$page = ob_get_clean();
-		$this->assertStringNotContainsString( 'name="trusted_proxies"', $page );
-		$this->assertStringContainsString( 'Only an administrator can change the proxy settings', $page );
-	}
-
-	public function test_an_administrator_cannot_save_a_range_that_covers_the_internet() {
-		$to = $this->save_proxy(
-			array(
-				'behind_cloudflare' => '',
-				'trusted_proxies'   => "0.0.0.0/0\n::/0\n10.0.0.0/8",
-				'proxy_header'      => 'X-Forwarded-For',
-			)
-		);
-		$this->assertStringContainsString( 'proxy_saved', $to );
-		$this->assertSame( array( '10.0.0.0/8' ), Bot_Settings::get()['trusted_proxies'] );
-	}
-
-	public function test_only_someone_who_may_manage_the_shop_can_save_the_proxy_settings() {
-		Functions\when( 'current_user_can' )->justReturn( false );
-		Functions\when( 'wp_die' )->alias(
-			function () {
-				throw new \RuntimeException( 'denied' );
-			}
-		);
-		$this->expectException( \RuntimeException::class );
-		( new Reports_Page() )->save_proxy();
-	}
-
-	public function test_the_warnings_name_the_setting_to_switch_on() {
-		$this->assertSame( '', Reports_Page::hints_html() );
-		Bot_Settings::hint( 'cloudflare' );
-		Bot_Settings::hint( 'proxy' );
-		$this->transients = array();
-		Bot_Settings::hint( 'proxy' );
-		$html = Reports_Page::hints_html();
-		$this->assertStringContainsString( 'behind Cloudflare: 1 requests', $html );
-		$this->assertStringContainsString( 'Behind Cloudflare', $html );
-		$this->assertStringContainsString( '2 requests that said they were Googlebot', $html );
-		$this->assertStringContainsString( 'Trusted proxies', $html );
+	public function test_a_summary_is_cached_and_an_error_is_shown_in_place_of_the_numbers() {
+		$this->http_responder = fn() => self::response( 200, $this->actions_answer() );
+		Reports_Page::fetch_summary( 'actions', 'today' );
+		Reports_Page::fetch_summary( 'actions', 'today' );
+		$this->assertCount( 1, $this->http, 'cached for five minutes' );
+		$this->transients     = array();
+		$this->http_responder = fn() => self::response( 403, array( 'detail' => 'permission_required' ) );
+		$_GET['tab']          = 'transactions';
+		$html                 = $this->render();
+		unset( $_GET['tab'] );
+		$this->assertStringContainsString( 'notice-error', $html );
+		$this->assertStringNotContainsString( 'Checks run', $html );
 	}
 }

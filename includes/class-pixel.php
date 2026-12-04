@@ -126,6 +126,18 @@ class Pixel {
 	}
 
 	/**
+	 * The checkout reference already in this shopper's session, or empty. It is never made here, so reading it leaves no
+	 * trace for a visitor who has not reached the checkout.
+	 *
+	 * @return string
+	 */
+	public static function session_ref() {
+		$session = function_exists( 'WC' ) ? WC()->session : null;
+		$ref     = $session ? $session->get( self::SESSION_REF ) : null;
+		return is_string( $ref ) && 1 === preg_match( self::REF_PATTERN, $ref ) ? $ref : '';
+	}
+
+	/**
 	 * Classic checkout: the reference as a hidden field of the form, only while the Pixel is on and the cart has items.
 	 *
 	 * @return void
@@ -541,6 +553,11 @@ class Pixel {
 			'currency' => (string) get_woocommerce_currency(),
 			'storeApi' => esc_url_raw( rest_url( 'wc/store/v1/' ) ),
 		);
+		// A logged-in customer's request without the REST nonce is treated by WordPress as nobody's, which makes WooCommerce drop the customer's session.
+		$nonce = Popup::rest_nonce();
+		if ( '' !== $nonce ) {
+			$config['restNonce'] = $nonce;
+		}
 		// The Checkout block posts the reference back as Store API extension data: the bundle reads it from here.
 		if ( function_exists( 'is_checkout' ) && is_checkout() && ! ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) && ! ( function_exists( 'is_checkout_pay_page' ) && is_checkout_pay_page() ) ) {
 			$cart = function_exists( 'WC' ) ? WC()->cart : null;

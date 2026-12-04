@@ -76,7 +76,25 @@ class Check_Panels {
 			return;
 		}
 		echo wp_kses_post( Not_Human::notice_html( $order ) );
-		echo wp_kses_post( self::panel_markup( 'order', (string) $order->get_id() ) );
+		echo wp_kses_post( self::panel_markup( 'order', (string) $order->get_id(), self::order_profile_url( $order ), true ) );
+	}
+
+	/**
+	 * Where "See full profile" goes from an order: the WordPress profile of the customer when the shop has one. For a
+	 * guest it is empty: the box builds the link to the app from the `profile_id` of the profile it loads.
+	 *
+	 * @param \WC_Order $order Order.
+	 * @return string
+	 */
+	public static function order_profile_url( $order ) {
+		$user_id = (int) $order->get_customer_id();
+		if ( $user_id > 0 ) {
+			$url = get_edit_user_link( $user_id );
+			if ( is_string( $url ) && '' !== $url ) {
+				return $url;
+			}
+		}
+		return '';
 	}
 
 	/**
@@ -90,17 +108,20 @@ class Check_Panels {
 			return;
 		}
 		echo '<h2>' . esc_html__( 'SocialScore', 'socialscore' ) . '</h2>';
-		echo wp_kses_post( self::panel_markup( 'customer', Mapper::customer_external_id( $user->ID, $user->user_email ) ) );
+		$external_id = Mapper::customer_external_id( $user->ID, $user->user_email );
+		echo wp_kses_post( self::panel_markup( 'customer', $external_id, add_query_arg( 'profile', 'customer/' . rawurlencode( $external_id ), admin_url( 'admin.php?page=' . Admin_Page::SLUG_CHECKS ) ) ) );
 	}
 
 	/**
-	 * Mount point for plugin-core's CheckPanel. All values are escaped.
+	 * Mount point of the order box. All values are escaped.
 	 *
 	 * @param string $kind        order or customer.
 	 * @param string $external_id Our id.
+	 * @param string $profile_url Where "See full profile" goes; empty opens the profile view of the plugin.
+	 * @param bool   $guest       Whether the person may be a guest: the link then goes to the app, by the profile id.
 	 * @return string
 	 */
-	public static function panel_markup( $kind, $external_id ) {
+	public static function panel_markup( $kind, $external_id, $profile_url = '', $guest = false ) {
 		if ( ! Connection::is_connected() ) {
 			return '<p>' . sprintf(
 				'<a href="%s">%s</a>',
@@ -109,13 +130,15 @@ class Check_Panels {
 			) . '</p>';
 		}
 		return sprintf(
-			'<div class="socialscore-admin"><div class="socialscore-panel-root" data-kind="%1$s" data-external-id="%2$s" data-store-id="%3$s" data-rest-url="%4$s" data-nonce="%5$s" data-dashboard-url="%6$s"></div></div>',
+			'<div class="socialscore-admin"><div class="socialscore-panel-root" data-kind="%1$s" data-external-id="%2$s" data-store-id="%3$s" data-rest-url="%4$s" data-nonce="%5$s" data-dashboard-url="%6$s" data-profile-url="%7$s"%8$s></div></div>',
 			esc_attr( $kind ),
 			esc_attr( $external_id ),
 			esc_attr( Connection::store_id() ),
 			esc_url( rest_url( Rest_Proxy::NAMESPACE_ . '/proxy' ) ),
 			esc_attr( wp_create_nonce( 'wp_rest' ) ),
-			esc_url( admin_url( 'admin.php?page=' . Config::MENU_SLUG ) )
+			esc_url( admin_url( 'admin.php?page=' . Admin_Page::SLUG_CHECKS ) ),
+			esc_url( $profile_url ),
+			$guest && '' === $profile_url ? ' data-app-profile-base="' . esc_url( Config::app_profile_base() ) . '"' : ''
 		);
 	}
 

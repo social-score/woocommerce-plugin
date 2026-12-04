@@ -20,6 +20,11 @@ export interface SessionAnswer {
     lastSeenAt: string;
     /** Pages read in that visit. */
     pages: number;
+    /** C10: where the visitor came from (a channel name), the device and the length of the visit. All absent on an older API. */
+    channel?: string;
+    deviceType?: string;
+    durationS?: number;
+    visibleMs?: number;
 }
 /** `GET` and `PATCH` of `/stores/{id}/pixel`. `siteId` is absent until the Pixel was first switched on. */
 export interface PixelState {

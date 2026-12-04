@@ -1,6 +1,7 @@
 <?php
 /**
- * The reports page inside the module: traffic from the Pixel, what the server caught, the bad-bot mode and the warnings.
+ * The reports page inside the module: Agentic commerce (traffic from the Pixel, what the server caught, the warnings), and the
+ * Actions and Transaction summaries, which live in the SocialScore app.
  *
  * @package SocialScore
  */
@@ -17,12 +18,10 @@ defined( 'ABSPATH' ) || exit;
 class Reports_Page {
 
 
-	const SLUG         = 'socialscore-reports';
-	const ACTION       = 'socialscore_bot_mode';
-	const PROXY_ACTION = 'socialscore_bot_proxy';
-	const CACHE_TTL    = 300;
-	const PERIODS      = array( 'today', 'yesterday', 'last_7_days', 'last_30_days', 'this_month', 'last_month', 'last_3_months' );
-	const WARNINGS     = 20;
+	const SLUG      = 'socialscore-reports';
+	const CACHE_TTL = 300;
+	const PERIODS   = array( 'today', 'yesterday', 'last_7_days', 'last_30_days', 'this_month', 'last_month', 'last_3_months' );
+	const WARNINGS  = 20;
 
 	/**
 	 * Registers hooks.
@@ -31,8 +30,6 @@ class Reports_Page {
 	 */
 	public function register() {
 		add_action( 'admin_menu', array( $this, 'add_menu' ), 20 );
-		add_action( 'admin_post_' . self::ACTION, array( $this, 'save_mode' ) );
-		add_action( 'admin_post_' . self::PROXY_ACTION, array( $this, 'save_proxy' ) );
 	}
 
 	/**
@@ -56,19 +53,6 @@ class Reports_Page {
 			'info_bot' => __( 'Known bots', 'socialscore' ),
 			'ai_agent' => __( 'AI agents', 'socialscore' ),
 			'bad_bot'  => __( 'Bad bots', 'socialscore' ),
-		);
-	}
-
-	/**
-	 * Texts of the bad-bot modes.
-	 *
-	 * @return array<string,string>
-	 */
-	public static function mode_labels() {
-		return array(
-			Bot_Guard::MODE_FLAG       => __( 'Flag (default): the session and its orders are flagged; the bot sees the normal price and only whether an item is in stock', 'socialscore' ),
-			Bot_Guard::MODE_SUBSTITUTE => __( 'Substitute data: the bot is shown other prices and no stock; what is charged never changes', 'socialscore' ),
-			Bot_Guard::MODE_BLOCK      => __( 'Block: the request of a bad bot is stopped', 'socialscore' ),
 		);
 	}
 
@@ -222,15 +206,36 @@ class Reports_Page {
 		if ( ! $series ) {
 			return '<p>' . esc_html__( 'No visits were counted in this period.', 'socialscore' ) . '</p>';
 		}
-		$html = '<table class="widefat striped"><thead><tr><th>' . esc_html( $title ) . '</th><th>' . esc_html__( 'Sessions', 'socialscore' ) . '</th><th>' . esc_html__( 'Orders', 'socialscore' ) . '</th></tr></thead><tbody>';
+		$total = 0;
+		foreach ( $series as $row ) {
+			if ( is_array( $row ) && isset( $row['key'] ) && is_string( $row['key'] ) ) {
+				$total += max( 0, (int) ( $row['sessions'] ?? 0 ) );
+			}
+		}
+		$html = '<table class="widefat striped socialscore-series"><thead><tr><th>' . esc_html( $title ) . '</th><th>' . esc_html__( 'Sessions', 'socialscore' ) . '</th><th>' . esc_html__( 'Share of sessions', 'socialscore' ) . '</th><th>' . esc_html__( 'Orders', 'socialscore' ) . '</th></tr></thead><tbody>';
 		foreach ( $series as $row ) {
 			if ( ! is_array( $row ) || ! isset( $row['key'] ) || ! is_string( $row['key'] ) ) {
 				continue;
 			}
-			$label = isset( $labels[ $row['key'] ] ) ? $labels[ $row['key'] ] : $row['key'];
-			$html .= '<tr><td>' . esc_html( $label ) . '</td><td>' . esc_html( self::num( (int) ( $row['sessions'] ?? 0 ) ) ) . '</td><td>' . esc_html( self::num( (int) ( $row['orders'] ?? 0 ) ) ) . '</td></tr>';
+			$label    = isset( $labels[ $row['key'] ] ) ? $labels[ $row['key'] ] : $row['key'];
+			$sessions = max( 0, (int) ( $row['sessions'] ?? 0 ) );
+			$percent  = $total > 0 ? (int) round( $sessions * 100 / $total ) : 0;
+			$html    .= '<tr><td>' . esc_html( $label ) . '</td><td>' . esc_html( self::num( $sessions ) ) . '</td><td>' . self::bar_html( $percent, $row['key'] ) . '</td><td>' . esc_html( self::num( (int) ( $row['orders'] ?? 0 ) ) ) . '</td></tr>';
 		}
 		return $html . '</tbody></table>';
+	}
+
+	/**
+	 * A share as a bar and a number. The colour follows the kind of visitor: green for people, red for bad bots.
+	 *
+	 * @param  int    $percent Share, 0 to 100.
+	 * @param  string $key     Class or channel key.
+	 * @return string
+	 */
+	public static function bar_html( $percent, $key = '' ) {
+		$percent = max( 0, min( 100, (int) $percent ) );
+		$tone    = in_array( $key, array( 'human', 'lurker', 'info_bot', 'ai_agent', 'bad_bot' ), true ) ? $key : 'other';
+		return '<span class="socialscore-bar socialscore-bar-' . esc_attr( $tone ) . '" role="img" aria-label="' . esc_attr( $percent . '%' ) . '"><span class="socialscore-bar-fill" style="width:' . esc_attr( (string) $percent ) . '%"></span></span> <span class="socialscore-bar-value">' . esc_html( $percent . '%' ) . '</span>';
 	}
 
 	/**
@@ -279,149 +284,238 @@ class Reports_Page {
 	}
 
 	/**
-	 * The mode form.
+	 * The three tabs of the page: Agentic commerce, Actions summary and Transaction summary.
 	 *
-	 * @param  string $mode Current mode.
-	 * @return string
+	 * @return array<string,string>
 	 */
-	public static function mode_form_html( $mode ) {
-		$html = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( self::ACTION ) . '" /><input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( self::ACTION ) ) . '" />';
-		foreach ( self::mode_labels() as $value => $label ) {
-			$html .= '<p><label><input type="radio" name="bot_mode" value="' . esc_attr( $value ) . '"' . ( $value === $mode ? ' checked="checked"' : '' ) . ' /> ' . esc_html( $label ) . '</label></p>';
-		}
-		return $html . '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save', 'socialscore' ) . '</button></p></form>';
+	public static function tabs() {
+		return array(
+			'agentic'      => __( 'Agentic commerce', 'socialscore' ),
+			'actions'      => __( 'Actions summary', 'socialscore' ),
+			'transactions' => __( 'Transaction summary', 'socialscore' ),
+		);
 	}
 
 	/**
-	 * The warning for a shop that is behind a proxy it has not described: a search engine was turned away, or could not be
-	 * checked, from an address that looks like a proxy's.
+	 * A tab from the URL, one of the three.
 	 *
+	 * @param  mixed $value Raw value.
 	 * @return string
 	 */
-	public static function hints_html() {
-		$hints = Bot_Settings::hints();
-		$html  = '';
-		if ( ! empty( $hints['cloudflare']['count'] ) ) {
-			/* translators: %d: number of requests. */
-			$html .= '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'It looks like this shop is behind Cloudflare: %d requests from Googlebot or Bingbot came from a Cloudflare address, so they could not be checked. If the server only accepts requests from Cloudflare, switch on "Behind Cloudflare" below.', 'socialscore' ), (int) $hints['cloudflare']['count'] ) ) . '</p></div>';
+	public static function tab( $value ) {
+		return is_string( $value ) && isset( self::tabs()[ $value ] ) ? $value : 'agentic';
+	}
+
+	/**
+	 * The navigation between the tabs.
+	 *
+	 * @param  string $current Current tab.
+	 * @return string
+	 */
+	public static function nav_html( $current ) {
+		$html = '<nav class="nav-tab-wrapper socialscore-subnav" aria-label="' . esc_attr__( 'Reports', 'socialscore' ) . '">';
+		foreach ( self::tabs() as $key => $label ) {
+			$url   = add_query_arg(
+				array(
+					'page' => self::SLUG,
+					'tab'  => $key,
+				),
+				admin_url( 'admin.php' )
+			);
+			$html .= '<a class="nav-tab' . ( $key === $current ? ' nav-tab-active' : '' ) . '" href="' . esc_url( $url ) . '"' . ( $key === $current ? ' aria-current="page"' : '' ) . '>' . esc_html( $label ) . '</a>';
 		}
-		if ( ! empty( $hints['proxy']['count'] ) ) {
-			/* translators: %d: number of requests. */
-			$html .= '<div class="notice notice-warning inline"><p>' . esc_html( sprintf( __( 'It looks like this shop is behind a proxy: %d requests that said they were Googlebot or Bingbot came with proxy headers and were taken for fakes. Enter the proxy under "Trusted proxies" below, or search engines may be turned away in block mode.', 'socialscore' ), (int) $hints['proxy']['count'] ) ) . '</p></div>';
+		return $html . '</nav>';
+	}
+
+	/**
+	 * The Actions or the Transaction summary of the store for a period, from the API or from the five-minute cache.
+	 *
+	 * @param  string $tab    actions or transactions.
+	 * @param  string $period One of PERIODS.
+	 * @return array|\WP_Error The summary, or an error whose code is the API's `detail` (or `http_<status>`).
+	 */
+	public static function fetch_summary( $tab, $period ) {
+		$tab    = 'actions' === $tab ? 'actions' : 'transactions';
+		$key    = 'socialscore_summary_' . md5( Connection::store_id() . '|' . $tab . '|' . $period );
+		$cached = get_transient( $key );
+		if ( is_array( $cached ) ) {
+			return $cached;
 		}
+		$response = ( new Api_Client() )->request(
+			'GET',
+			'/api/v2/stores/' . rawurlencode( (string) Connection::store_id() ) . '/' . $tab . '/summary',
+			null,
+			array(),
+			array( 'period' => $period )
+		);
+		if ( is_wp_error( $response ) ) {
+			return $response;
+		}
+		if ( 200 !== $response['status'] || ! is_array( $response['data'] ) ) {
+			$code = Sync::error_code( $response );
+			return new \WP_Error( '' !== $code ? $code : 'http_' . $response['status'] );
+		}
+		set_transient( $key, $response['data'], self::CACHE_TTL );
+		return $response['data'];
+	}
+
+	/**
+	 * A two-column table of label and value rows. Both are escaped here.
+	 *
+	 * @param  string                 $heading Heading of the first column.
+	 * @param  array<int,array>       $rows    Rows of [label, value].
+	 * @return string
+	 */
+	private static function pairs_html( $heading, array $rows ) {
+		$html = '<table class="widefat striped"><thead><tr><th>' . esc_html( $heading ) . '</th><th>' . esc_html__( 'Now', 'socialscore' ) . '</th></tr></thead><tbody>';
+		foreach ( $rows as $row ) {
+			$html .= '<tr><td>' . esc_html( (string) $row[0] ) . '</td><td>' . esc_html( (string) $row[1] ) . '</td></tr>';
+		}
+		return $html . '</tbody></table>';
+	}
+
+	/**
+	 * A whole number out of a field of the answer, zero when it is missing.
+	 *
+	 * @param  mixed  $block Array the field is in.
+	 * @param  string $key   Field.
+	 * @return string
+	 */
+	private static function field_num( $block, $key ) {
+		return self::num( is_array( $block ) && isset( $block[ $key ] ) && is_numeric( $block[ $key ] ) ? (float) $block[ $key ] : 0 );
+	}
+
+	/**
+	 * The numbers of the Actions summary: alerts, custom signals and popups.
+	 *
+	 * @param  array $data Answer of `actions/summary`.
+	 * @return string
+	 */
+	public static function actions_html( array $data ) {
+		$alerts  = is_array( $data['alerts'] ?? null ) ? $data['alerts'] : array();
+		$signals = is_array( $data['custom_signals'] ?? null ) ? $data['custom_signals'] : array();
+		$popups  = is_array( $data['popups'] ?? null ) ? $data['popups'] : array();
+		$rate    = isset( $popups['conversion'] ) && is_numeric( $popups['conversion'] ) ? number_format( (float) $popups['conversion'] * 100, 1, '.', '' ) . '%' : '–';
+		$html    = '<div class="socialscore-columns"><section class="socialscore-card"><h2>' . esc_html__( 'Alerts', 'socialscore' ) . '</h2>';
+		$rows    = array(
+			array( __( 'Active alerts', 'socialscore' ), self::field_num( $alerts, 'active' ) ),
+			array( __( 'Times an alert fired', 'socialscore' ), self::field_num( $alerts, 'firings' ) ),
+		);
+		foreach ( is_array( $alerts['by_trigger'] ?? null ) ? $alerts['by_trigger'] : array() as $row ) {
+			if ( is_array( $row ) && isset( $row['trigger'] ) && is_string( $row['trigger'] ) ) {
+				$rows[] = array( str_replace( '_', ' ', $row['trigger'] ), self::field_num( $row, 'firings' ) );
+			}
+		}
+		$html .= self::pairs_html( __( 'Alerts', 'socialscore' ), $rows ) . '</section>';
+		$html .= '<section class="socialscore-card"><h2>' . esc_html__( 'Custom signals', 'socialscore' ) . '</h2>' . self::pairs_html(
+			__( 'Custom signals', 'socialscore' ),
+			array(
+				array( __( 'Active signals', 'socialscore' ), self::field_num( $signals, 'active' ) ),
+				array( __( 'People who matched', 'socialscore' ), self::field_num( $signals, 'matched_people' ) ),
+			)
+		) . '</section>';
+		$html .= '<section class="socialscore-card"><h2>' . esc_html__( 'Popups', 'socialscore' ) . '</h2>' . self::pairs_html(
+			__( 'Popups', 'socialscore' ),
+			array(
+				array( __( 'Active popups', 'socialscore' ), self::field_num( $popups, 'active' ) ),
+				array( __( 'Shown', 'socialscore' ), self::field_num( $popups, 'shown' ) ),
+				array( __( 'Offers used', 'socialscore' ), self::field_num( $popups, 'redeemed' ) ),
+				array( __( 'Asked not to see offers', 'socialscore' ), self::field_num( $popups, 'opted_out' ) ),
+				array( __( 'Share who used the offer', 'socialscore' ), $rate ),
+			)
+		) . '</section></div>';
 		return $html;
 	}
 
 	/**
-	 * The proxy settings form.
+	 * The numbers of the Transaction summary: checks, what was charged, where checks came from and the warnings.
 	 *
+	 * @param  array $data Answer of `transactions/summary`.
 	 * @return string
 	 */
-	public static function proxy_form_html() {
-		$s     = Bot_Settings::get();
-		$html  = '<form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '"><input type="hidden" name="action" value="' . esc_attr( self::PROXY_ACTION ) . '" /><input type="hidden" name="_wpnonce" value="' . esc_attr( wp_create_nonce( self::PROXY_ACTION ) ) . '" />';
-		$html .= '<p><label><input type="checkbox" name="behind_cloudflare" value="1"' . ( $s['behind_cloudflare'] ? ' checked="checked"' : '' ) . ' /> ' . esc_html__( 'Behind Cloudflare: take the visitor from CF-Connecting-IP. Safe only when the server accepts requests from Cloudflare alone (a firewall, or Authenticated Origin Pulls).', 'socialscore' ) . '</label></p>';
-		$html .= '<p><label>' . esc_html__( 'Trusted proxies (addresses or ranges, one per line)', 'socialscore' ) . '<br /><textarea name="trusted_proxies" rows="4" cols="40">' . esc_textarea( implode( "\n", $s['trusted_proxies'] ) ) . '</textarea></label></p>';
-		$html .= '<p><label>' . esc_html__( 'Header with the visitor, for the trusted proxies', 'socialscore' ) . ' <input type="text" name="proxy_header" value="' . esc_attr( $s['header'] ) . '" /></label></p>';
-		return $html . '<p><button type="submit" class="button button-primary">' . esc_html__( 'Save', 'socialscore' ) . '</button></p></form>';
-	}
-
-	/**
-	 * Saves the proxy settings.
-	 *
-	 * @return void
-	 */
-	public function save_proxy() {
-		// A trusted proxy decides whose address the module believes: only an administrator may name one, not a shop manager.
-		if ( ! current_user_can( 'manage_options' ) ) {
-			wp_die( esc_html__( 'You are not allowed to do this.', 'socialscore' ), '', array( 'response' => 403 ) );
-		}
-		check_admin_referer( self::PROXY_ACTION );
-		// phpcs:disable WordPress.Security.NonceVerification.Missing -- Verified by check_admin_referer above.
-		$cloudflare = ! empty( $_POST['behind_cloudflare'] );
-		$proxies    = isset( $_POST['trusted_proxies'] ) && is_string( $_POST['trusted_proxies'] ) ? sanitize_textarea_field( wp_unslash( $_POST['trusted_proxies'] ) ) : '';
-		$header     = isset( $_POST['proxy_header'] ) && is_string( $_POST['proxy_header'] ) ? sanitize_text_field( wp_unslash( $_POST['proxy_header'] ) ) : '';
-		// phpcs:enable WordPress.Security.NonceVerification.Missing
-		Bot_Settings::save( $cloudflare, $proxies, $header );
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'             => self::SLUG,
-					'socialscore_mode' => 'proxy_saved',
-				),
-				admin_url( 'admin.php' )
-			)
-		);
-		exit;
-	}
-
-	/**
-	 * Saves the mode in SocialScore, where the decision is kept: the module only sends it and reads it back.
-	 *
-	 * @return void
-	 */
-	public function save_mode() {
-		if ( ! current_user_can( Config::CAPABILITY ) ) {
-			wp_die( esc_html__( 'You are not allowed to do this.', 'socialscore' ), '', array( 'response' => 403 ) );
-		}
-		check_admin_referer( self::ACTION );
-     // phpcs:ignore WordPress.Security.NonceVerification.Missing -- Verified by check_admin_referer above.
-		$mode   = isset( $_POST['bot_mode'] ) ? sanitize_key( wp_unslash( $_POST['bot_mode'] ) ) : '';
-		$result = 'failed';
-		$state  = Pixel::state();
-		if ( ! in_array( $mode, array_keys( self::mode_labels() ), true ) ) {
-			$result = 'invalid';
-		} elseif ( ! Connection::is_connected() || empty( $state['enabled'] ) ) {
-			$result = 'off';
-		} else {
-			$response = ( new Api_Client() )->request(
-				'PATCH',
-				'/api/v2/stores/' . rawurlencode( (string) Connection::store_id() ) . '/pixel',
-				array(
-					'enabled'  => true,
-					'bot_mode' => $mode,
-				)
-			);
-			if ( ! is_wp_error( $response ) && 200 === $response['status'] ) {
-				Pixel::forget();
-				$result = 'saved';
-			} elseif ( ! is_wp_error( $response ) && 403 === $response['status'] ) {
-				$result = 'denied';
+	public static function transactions_html( array $data ) {
+		$warnings = is_array( $data['warnings'] ?? null ) ? $data['warnings'] : array();
+		$rows     = array( array( __( 'Checks run', 'socialscore' ), self::num( isset( $data['checks'] ) && is_numeric( $data['checks'] ) ? (float) $data['checks'] : 0 ) ) );
+		$charged  = array();
+		foreach ( is_array( $data['charged'] ?? null ) ? $data['charged'] : array() as $currency => $amount ) {
+			if ( is_string( $currency ) && 1 === preg_match( '/^[A-Za-z]{2,6}$/D', $currency ) && is_numeric( $amount ) ) {
+				$charged[] = strtoupper( $currency ) . ' ' . number_format( (float) $amount, 2, '.', ' ' );
 			}
 		}
-		wp_safe_redirect(
-			add_query_arg(
-				array(
-					'page'             => self::SLUG,
-					'socialscore_mode' => $result,
-				),
-				admin_url( 'admin.php' )
-			)
-		);
-		exit;
+		$rows[] = array( __( 'Charged', 'socialscore' ), $charged ? implode( ', ', $charged ) : '–' );
+		$rows[] = array( __( 'Warnings still open', 'socialscore' ), self::field_num( $warnings, 'open' ) );
+		$rows[] = array( __( 'Warnings reviewed', 'socialscore' ), self::field_num( $warnings, 'reviewed' ) );
+		$html   = '<div class="socialscore-columns"><section class="socialscore-card"><h2>' . esc_html__( 'Checks and warnings', 'socialscore' ) . '</h2>' . self::pairs_html( __( 'Transactions', 'socialscore' ), $rows ) . '</section>';
+		$source = array();
+		foreach ( is_array( $data['by_source'] ?? null ) ? $data['by_source'] : array() as $row ) {
+			if ( is_array( $row ) && isset( $row['source'] ) && is_string( $row['source'] ) ) {
+				$source[] = array( str_replace( '_', ' ', $row['source'] ), self::field_num( $row, 'checks' ) );
+			}
+		}
+		$html .= '<section class="socialscore-card"><h2>' . esc_html__( 'Where the checks came from', 'socialscore' ) . '</h2>' . ( $source ? self::pairs_html( __( 'Source', 'socialscore' ), $source ) : '<p>' . esc_html__( 'No checks were run in this period.', 'socialscore' ) . '</p>' ) . '</section></div>';
+		return $html;
 	}
 
 	/**
-	 * Notice text for the result of saving the mode.
+	 * A tab that shows a summary from the API, with a link to the full view in the SocialScore app.
 	 *
-	 * @param  string $result Code from the URL.
-	 * @return array{0:string,1:string} CSS class and text; empty text for none.
+	 * @param  string $tab    actions or transactions.
+	 * @param  string $period One of PERIODS.
+	 * @return void
 	 */
-	public static function mode_notice( $result ) {
-		switch ( $result ) {
-			case 'saved':
-				return array( 'notice-success', __( 'The bad-bot mode is saved.', 'socialscore' ) );
-			case 'proxy_saved':
-				return array( 'notice-success', __( 'The proxy settings are saved.', 'socialscore' ) );
-			case 'denied':
-				return array( 'notice-error', __( 'Only the SocialScore member who connected this store with the Main role can change the mode.', 'socialscore' ) );
-			case 'off':
-				return array( 'notice-warning', __( 'Switch the Pixel on first.', 'socialscore' ) );
-			case 'invalid':
-			case 'failed':
-				return array( 'notice-error', __( 'The mode could not be saved. Try again in a moment.', 'socialscore' ) );
+	public static function render_summary_tab( $tab, $period ) {
+		self::render_period_form( $tab, $period );
+		$data = self::fetch_summary( $tab, $period );
+		$path = 'actions' === $tab ? 'actions/summary' : 'transactions/summary';
+		if ( is_wp_error( $data ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( self::error_text( $data ) ) . '</p></div>';
+		} else {
+			echo wp_kses_post( 'actions' === $tab ? self::actions_html( $data ) : self::transactions_html( $data ) );
 		}
-		return array( '', '' );
+		echo '<p><a class="button" href="' . esc_url( Config::app_url( $path ) ) . '" target="_blank" rel="noopener">' . esc_html__( 'Open in SocialScore', 'socialscore' ) . ' <span class="screen-reader-text">' . esc_html__( '(opens in a new tab)', 'socialscore' ) . '</span></a></p>';
+	}
+
+	/**
+	 * The period chooser of a tab.
+	 *
+	 * @param  string $tab    Tab key.
+	 * @param  string $period One of PERIODS.
+	 * @return void
+	 */
+	private static function render_period_form( $tab, $period ) {
+		echo '<form method="get" class="socialscore-period"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '" /><input type="hidden" name="tab" value="' . esc_attr( $tab ) . '" /><label>' . esc_html__( 'Period', 'socialscore' ) . ' <select name="period">';
+		foreach ( self::PERIODS as $p ) {
+			echo '<option value="' . esc_attr( $p ) . '"' . ( $p === $period ? ' selected="selected"' : '' ) . '>' . esc_html( ucfirst( str_replace( '_', ' ', $p ) ) ) . '</option>';
+		}
+		echo '</select></label> <button type="submit" class="button">' . esc_html__( 'Show', 'socialscore' ) . '</button></form>';
+	}
+
+	/**
+	 * The Agentic commerce tab: how much of the traffic is people, bots and AI agents.
+	 *
+	 * @param  string $period One of PERIODS.
+	 * @return void
+	 */
+	private static function render_agentic( $period ) {
+		self::render_period_form( 'agentic', $period );
+
+		$by_class = self::fetch( $period, 'class' );
+		if ( is_wp_error( $by_class ) ) {
+			echo '<div class="notice notice-error inline"><p>' . esc_html( self::error_text( $by_class ) ) . '</p></div>';
+		} else {
+			echo '<div class="socialscore-columns"><section class="socialscore-card"><h2>' . esc_html__( 'Traffic', 'socialscore' ) . '</h2>' . wp_kses_post( self::totals_html( $by_class ) ) . '</section>';
+			echo '<section class="socialscore-card"><h2>' . esc_html__( 'By kind of visitor', 'socialscore' ) . '</h2>' . wp_kses_post( self::series_html( $by_class, __( 'Kind', 'socialscore' ), self::class_labels() ) ) . '</section></div>';
+			$by_channel = self::fetch( $period, 'channel' );
+			if ( ! is_wp_error( $by_channel ) ) {
+				echo '<section class="socialscore-card"><h2>' . esc_html__( 'By channel', 'socialscore' ) . '</h2>' . wp_kses_post( self::series_html( $by_channel, __( 'Channel', 'socialscore' ) ) ) . '</section>';
+			}
+		}
+
+		echo '<section class="socialscore-card"><h2>' . esc_html__( 'Bad bots', 'socialscore' ) . '</h2>';
+		echo wp_kses_post( self::server_html() );
+		echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=' . Settings_Page::SLUG ) ) . '">' . esc_html__( 'Choose what to do with a bad bot in Settings', 'socialscore' ) . '</a></p></section>';
+
+		echo '<section class="socialscore-card"><h2>' . esc_html__( 'Warnings', 'socialscore' ) . '</h2>' . wp_kses_post( self::warnings_html() ) . '</section>';
 	}
 
 	/**
@@ -433,90 +527,22 @@ class Reports_Page {
 		if ( ! current_user_can( Config::CAPABILITY ) ) {
 			wp_die( esc_html__( 'You are not allowed to do this.', 'socialscore' ), '', array( 'response' => 403 ) );
 		}
-		echo '<div class="wrap socialscore-admin-wrap"><h1>' . esc_html__( 'SocialScore reports', 'socialscore' ) . '</h1>';
+		echo '<div class="wrap socialscore-admin-wrap"><h1>' . esc_html__( 'Reports', 'socialscore' ) . '</h1>';
 		if ( ! Connection::is_connected() ) {
 			echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=' . Config::MENU_SLUG ) ) . '">' . esc_html__( 'Connect SocialScore to see the reports.', 'socialscore' ) . '</a></p></div>';
 			return;
 		}
-     // phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only display of a period and a result code.
+		// phpcs:disable WordPress.Security.NonceVerification.Recommended -- Read-only display of a period and a tab.
 		$period = self::period( isset( $_GET['period'] ) ? sanitize_key( wp_unslash( $_GET['period'] ) ) : '' );
-		$result = isset( $_GET['socialscore_mode'] ) ? sanitize_key( wp_unslash( $_GET['socialscore_mode'] ) ) : '';
-     // phpcs:enable WordPress.Security.NonceVerification.Recommended
-		list( $notice_class, $notice_text ) = self::mode_notice( $result );
-		if ( '' !== $notice_text ) {
-			echo '<div class="notice ' . esc_attr( $notice_class ) . '"><p>' . esc_html( $notice_text ) . '</p></div>';
-		}
+		$tab    = self::tab( isset( $_GET['tab'] ) ? sanitize_key( wp_unslash( $_GET['tab'] ) ) : '' );
+		// phpcs:enable WordPress.Security.NonceVerification.Recommended
+		echo wp_kses_post( self::nav_html( $tab ) );
 
-		echo '<form method="get"><input type="hidden" name="page" value="' . esc_attr( self::SLUG ) . '" /><label>' . esc_html__( 'Period', 'socialscore' ) . ' <select name="period">';
-		foreach ( self::PERIODS as $p ) {
-			echo '<option value="' . esc_attr( $p ) . '"' . ( $p === $period ? ' selected="selected"' : '' ) . '>' . esc_html( ucfirst( str_replace( '_', ' ', $p ) ) ) . '</option>';
-		}
-		echo '</select></label> <button type="submit" class="button">' . esc_html__( 'Show', 'socialscore' ) . '</button></form>';
-
-		echo '<h2>' . esc_html__( 'Traffic', 'socialscore' ) . '</h2>';
-		$by_class = self::fetch( $period, 'class' );
-		if ( is_wp_error( $by_class ) ) {
-			echo '<div class="notice notice-error inline"><p>' . esc_html( self::error_text( $by_class ) ) . '</p></div>';
+		if ( 'agentic' === $tab ) {
+			self::render_agentic( $period );
 		} else {
-			echo wp_kses_post( self::totals_html( $by_class ) );
-			echo '<h3>' . esc_html__( 'By kind of visitor', 'socialscore' ) . '</h3>' . wp_kses_post( self::series_html( $by_class, __( 'Kind', 'socialscore' ), self::class_labels() ) );
-			$by_channel = self::fetch( $period, 'channel' );
-			if ( ! is_wp_error( $by_channel ) ) {
-				echo '<h3>' . esc_html__( 'By channel', 'socialscore' ) . '</h3>' . wp_kses_post( self::series_html( $by_channel, __( 'Channel', 'socialscore' ) ) );
-			}
+			self::render_summary_tab( $tab, $period );
 		}
-
-		$state = Pixel::state();
-		echo '<h2>' . esc_html__( 'Bad bots', 'socialscore' ) . '</h2>';
-		echo wp_kses_post( self::server_html() );
-		if ( ! empty( $state['enabled'] ) ) {
-			echo '<h3>' . esc_html__( 'What to do with a bad bot', 'socialscore' ) . '</h3>';
-			echo wp_kses( self::mode_form_html( $state['bot_mode'] ), self::form_tags() );
-		} else {
-			echo '<p>' . esc_html__( 'Switch the Pixel on in the SocialScore settings to choose what happens to a bad bot.', 'socialscore' ) . '</p>';
-		}
-
-		echo '<h2>' . esc_html__( 'Proxy or CDN in front of the shop', 'socialscore' ) . '</h2>';
-		echo wp_kses_post( self::hints_html() );
-		echo '<p class="description">' . esc_html__( 'Googlebot and Bingbot are checked by the address they come from. Behind a proxy that address is the proxy\'s, so the shop has to say which proxies it trusts. Until it does, a search engine that cannot be checked is never blocked.', 'socialscore' ) . '</p>';
-		if ( current_user_can( 'manage_options' ) ) {
-			echo wp_kses( self::proxy_form_html(), self::form_tags() );
-		} else {
-			echo '<p>' . esc_html__( 'Only an administrator can change the proxy settings.', 'socialscore' ) . '</p>';
-		}
-
-		echo '<h2>' . esc_html__( 'Warnings', 'socialscore' ) . '</h2>' . wp_kses_post( self::warnings_html() ) . '</div>';
-	}
-
-	/**
-	 * Tags the mode form needs beyond what wp_kses_post allows.
-	 *
-	 * @return array
-	 */
-	private static function form_tags() {
-		return array(
-			'form'     => array(
-				'method' => true,
-				'action' => true,
-			),
-			'input'    => array(
-				'type'    => true,
-				'name'    => true,
-				'value'   => true,
-				'checked' => true,
-			),
-			'label'    => array(),
-			'br'       => array(),
-			'textarea' => array(
-				'name' => true,
-				'rows' => true,
-				'cols' => true,
-			),
-			'p'        => array(),
-			'button'   => array(
-				'type'  => true,
-				'class' => true,
-			),
-		);
+		echo '</div>';
 	}
 }

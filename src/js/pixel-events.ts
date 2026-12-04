@@ -169,8 +169,14 @@ export function watchStoreSync(target: EventTarget, report: Report, lookup: Look
 
 /** Price from the Store API product route; `base` ends with a slash, also with plain permalinks (`?rest_route=`). */
 function storeApiLookup(win: any, base: string): Lookup {
+	const nonce = win.socialscorePixel?.restNonce;
+	const init: any = { credentials: 'same-origin' };
+	if (typeof nonce === 'string' && nonce !== '') {
+		// Keeps a logged-in customer logged in for the request (see the popup): WordPress treats a cookie request without it as nobody's.
+		init.headers = { 'X-WP-Nonce': nonce };
+	}
 	return (id) =>
-		win.fetch(base + 'products/' + id, { credentials: 'same-origin' })
+		win.fetch(base + 'products/' + id, init)
 			.then((response: any) => response.json())
 			.then((product: any) => ({
 				price: parseInt(product?.prices?.price ?? '0', 10) / Math.pow(10, product?.prices?.currency_minor_unit ?? 2),

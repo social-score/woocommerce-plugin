@@ -1,0 +1,79 @@
+.socialscore-popup[hidden] {
+	display: none;
+}
+.socialscore-popup {
+	position: fixed;
+	inset: 0;
+	z-index: 100000;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+.socialscore-popup-backdrop {
+	position: absolute;
+	inset: 0;
+	background: rgba(0, 0, 0, 0.5);
+}
+.socialscore-popup-dialog {
+	position: relative;
+	box-sizing: border-box;
+	width: min(92vw, 420px);
+	max-height: 90vh;
+	overflow: auto;
+	padding: 24px;
+	background: #fff;
+	color: #1d2327;
+	border-radius: 8px;
+	box-shadow: 0 10px 40px rgba(0, 0, 0, 0.3);
+}
+.socialscore-popup-dialog h2 {
+	margin: 0 0 12px;
+	font-size: 1.25rem;
+}
+.socialscore-popup-code strong {
+	padding: 2px 8px;
+	background: #f0f0f1;
+	border-radius: 4px;
+	font-family: monospace;
+	user-select: all;
+}
+.socialscore-popup-disclosure {
+	font-size: 0.8125rem;
+	color: #50575e;
+}
+.socialscore-popup-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 12px;
+	align-items: center;
+	margin-top: 16px;
+}
+.socialscore-popup-dismiss {
+	padding: 8px 16px;
+	cursor: pointer;
+}
+.socialscore-popup-optout {
+	background: none;
+	border: 0;
+	padding: 0;
+	color: #50575e;
+	text-decoration: underline;
+	cursor: pointer;
+	font: inherit;
+}
+.socialscore-popup button:focus-visible,
+.socialscore-popup a:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+@media (prefers-reduced-motion: no-preference) {
+	.socialscore-popup-dialog {
+		animation: socialscore-popup-in 0.15s ease-out;
+	}
+	@keyframes socialscore-popup-in {
+		from {
+			opacity: 0;
+			transform: translateY(8px);
+		}
+	}
+}

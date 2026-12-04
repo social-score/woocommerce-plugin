@@ -1,0 +1,57 @@
+/* Styles of the PHP-rendered parts of the SocialScore admin pages (Reports, Settings, the Checks navigation). */
+.socialscore-subnav {
+	margin: 12px 0 16px;
+}
+.socialscore-columns {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(320px, 1fr));
+	gap: 16px;
+	margin-bottom: 16px;
+}
+.socialscore-card {
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	padding: 4px 16px 16px;
+	margin-bottom: 16px;
+}
+.socialscore-card h2 {
+	margin-top: 12px;
+}
+.socialscore-period {
+	margin: 8px 0 16px;
+}
+.socialscore-bar {
+	display: inline-block;
+	width: 120px;
+	height: 10px;
+	vertical-align: middle;
+	background: #f0f0f1;
+	border-radius: 5px;
+	overflow: hidden;
+}
+.socialscore-bar-fill {
+	display: block;
+	height: 100%;
+	background: #646970;
+}
+.socialscore-bar-human .socialscore-bar-fill,
+.socialscore-bar-lurker .socialscore-bar-fill {
+	background: #00a32a;
+}
+.socialscore-bar-info_bot .socialscore-bar-fill {
+	background: #2271b1;
+}
+.socialscore-bar-ai_agent .socialscore-bar-fill {
+	background: #dba617;
+}
+.socialscore-bar-bad_bot .socialscore-bar-fill {
+	background: #d63638;
+}
+.socialscore-bar-value {
+	display: inline-block;
+	min-width: 3em;
+}
+.socialscore-disconnect {
+	margin-top: 8px;
+}

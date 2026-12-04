@@ -48,6 +48,8 @@ abstract class TestCase extends PHPUnitTestCase {
 					return $t; },
 				'esc_html__'                       => static function ( $t ) {
 					return $t; },
+				'esc_attr__'                       => static function ( $t ) {
+					return $t; },
 				'esc_html'                         => static function ( $t ) {
 					return htmlspecialchars( (string) $t, ENT_QUOTES ); },
 				'esc_attr'                         => static function ( $t ) {
@@ -74,6 +76,8 @@ abstract class TestCase extends PHPUnitTestCase {
 					return 'https://shop.test/wp-admin/' . $p; },
 				'rest_url'                         => static function ( $p = '' ) {
 					return 'https://shop.test/wp-json/' . $p; },
+				'is_user_logged_in'                => static function () {
+					return false; },
 				'wp_create_nonce'                  => static function () {
 					return 'nonce123'; },
 				'is_wp_error'                      => static function ( $t ) {

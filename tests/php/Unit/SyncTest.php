@@ -242,6 +242,7 @@ class SyncTest extends TestCase {
 	public function test_hooks_registered() {
 		\Brain\Monkey\Actions\expectAdded( 'woocommerce_new_order' )->once();
 		\Brain\Monkey\Actions\expectAdded( 'woocommerce_update_order' )->once();
+		\Brain\Monkey\Actions\expectAdded( 'woocommerce_order_status_changed' )->once();
 		\Brain\Monkey\Actions\expectAdded( 'woocommerce_created_customer' )->once();
 		\Brain\Monkey\Actions\expectAdded( 'profile_update' )->once();
 		\Brain\Monkey\Actions\expectAdded( 'socialscore_sync_order' )->once();
@@ -249,6 +250,47 @@ class SyncTest extends TestCase {
 		\Brain\Monkey\Actions\expectAdded( 'socialscore_import' )->once();
 		( new Sync() )->register();
 		$this->assertTrue( true );
+	}
+
+	public function test_an_order_status_change_queues_the_order_again() {
+		$this->connect_store();
+		Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+		Functions\expect( 'as_enqueue_async_action' )->once()->with( 'socialscore_sync_order', array( 12, 0 ), 'socialscore' );
+		// WooCommerce passes the id, the old status, the new one and the order.
+		( new Sync() )->queue_order( 12, 'processing', 'completed', new \WC_Order() );
+		$this->assertTrue( true );
+	}
+
+	public function test_the_resend_after_a_status_change_carries_the_new_status_payment_and_shipping() {
+		$this->connect_store();
+		Functions\when( 'as_schedule_single_action' )->justReturn( 1 );
+		$order = new \WC_Order(
+			array(
+				'id'                   => 9,
+				'billing_email'        => 'a@b.bg',
+				'total'                => 10,
+				'created'              => time(),
+				'status'               => 'processing',
+				'payment_method_title' => 'Card (Stripe)',
+				'shipping_method'      => 'Speedy',
+				'shipping_total'       => '4.90',
+			)
+		);
+		Functions\when( 'wc_get_order' )->justReturn( $order );
+		$this->http_responder = fn() => self::response( 200, array() );
+		( new Sync() )->handle_order( 9 );
+		$order->d['status'] = 'completed';
+		( new Sync() )->handle_order( 9 );
+		$orders = array_values( array_filter( $this->http, fn( $r ) => false !== strpos( $r['url'], 'orders:batch' ) ) );
+		$this->assertCount( 2, $orders, 'the same order is sent again; SocialScore upserts it by external id' );
+		$first  = json_decode( $orders[0]['args']['body'], true )['orders'][0];
+		$second = json_decode( $orders[1]['args']['body'], true )['orders'][0];
+		$this->assertSame( '9', $second['external_id'] );
+		$this->assertSame( 'processing', $first['status'] );
+		$this->assertSame( 'completed', $second['status'] );
+		$this->assertSame( 'Card (Stripe)', $second['payment_method'] );
+		$this->assertSame( 'Speedy', $second['shipping_method'] );
+		$this->assertSame( 4.9, $second['shipping_total'] );
 	}
 
 	public function test_order_sync_pushes_customer_then_order_and_enriches() {

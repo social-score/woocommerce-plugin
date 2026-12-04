@@ -941,12 +941,38 @@ $res  = wp_remote_get(
 	)
 );
 $page = wp_remote_retrieve_body( $res );
-ss_assert( 200 === wp_remote_retrieve_response_code( $res ) && false !== strpos( $page, 'SocialScore reports' ), 'the reports page opens' );
+ss_assert( 200 === wp_remote_retrieve_response_code( $res ) && false !== strpos( $page, '<h1>Reports</h1>' ) && false !== strpos( $page, 'Agentic commerce' ), 'the reports page opens on Agentic commerce' );
 ss_assert( false !== strpos( $page, 'By kind of visitor' ) && false !== strpos( $page, 'Bad bots' ) && false !== strpos( $page, '120' ), 'the reports page shows the traffic of the report API' );
-ss_assert( false !== strpos( $page, 'name="bot_mode" value="flag" checked="checked"' ), 'the reports page offers the three modes with the one SocialScore holds selected' );
 ss_assert( false !== strpos( $page, '#' . $bot_order->get_id() ), 'the warnings list has the bot order' );
-ss_assert( false !== strpos( $page, 'Trusted proxies' ) && false !== strpos( $page, 'name="behind_cloudflare"' ) && false !== strpos( $page, 'looks like this shop is behind Cloudflare' ), 'the reports page has the proxy settings and the warning for the shop that is behind a proxy' );
+ss_assert( false === strpos( $page, 'name="bot_mode"' ) && false === strpos( $page, 'Disconnect' ), 'the reports page holds neither the bad-bot form nor Disconnect' );
+$settings = wp_remote_retrieve_body(
+	wp_remote_get(
+		'http://wordpress/wp-admin/admin.php?page=socialscore-settings',
+		array(
+			'cookies' => $cookies,
+			'timeout' => 60,
+		)
+	)
+);
+ss_assert( false !== strpos( $settings, 'name="bot_mode" value="flag" checked="checked"' ), 'the settings page offers the three modes with the one SocialScore holds selected' );
+ss_assert( false !== strpos( $settings, 'Trusted proxies' ) && false !== strpos( $settings, 'name="behind_cloudflare"' ) && false !== strpos( $settings, 'looks like this shop is behind Cloudflare' ), 'the settings page has the proxy settings and the warning for the shop that is behind a proxy' );
+ss_assert( 1 === substr_count( $settings, 'name="action" value="socialscore_disconnect"' ), 'Disconnect is on the settings page' );
 ss_assert( false === strpos( $page, 'sk_mock' ), 'the store key is not on the page' );
+$admin_html = wp_remote_retrieve_body( wp_remote_get( 'http://wordpress/wp-admin/index.php', array( 'cookies' => $cookies, 'timeout' => 60 ) ) );
+$missing    = array();
+foreach ( array( 'page=socialscore"', 'page=socialscore-traffic"', 'page=socialscore-orders"', 'page=socialscore-audience"', 'page=socialscore-checks"', 'page=socialscore-reports"', 'page=socialscore-settings"' ) as $needle ) {
+	if ( false === strpos( $admin_html, $needle ) ) {
+		$missing[] = $needle;
+	}
+}
+ss_assert( array() === $missing, 'the admin menu has all 7 SocialScore submenus (missing: ' . implode( ' ', $missing ) . ')' );
+foreach ( array( 'actions' => array( 'Active alerts', '12', 'Offers used', '300' ), 'transactions' => array( 'Checks run', '88', 'EUR 12.50', 'Warnings still open' ) ) as $tab => $needles ) {
+	$tab_page = wp_remote_retrieve_body( wp_remote_get( 'http://wordpress/wp-admin/admin.php?page=socialscore-reports&tab=' . $tab, array( 'cookies' => $cookies, 'timeout' => 60 ) ) );
+	$absent   = array_filter( $needles, fn( $n ) => false === strpos( $tab_page, $n ) );
+	ss_assert( array() === $absent, 'the ' . $tab . ' summary tab shows the numbers of the store-key route (missing: ' . implode( ', ', $absent ) . ')' );
+}
+$api_paths = array_map( fn( $l ) => (string) ( json_decode( $l, true )['path'] ?? '' ), array_filter( explode( "\n", (string) file_get_contents( '/shared/api.log' ) ) ) );
+ss_assert( 1 === count( preg_grep( '#/api/v2/stores/[^/]+/actions/summary$#', $api_paths ) ) && 1 === count( preg_grep( '#/api/v2/stores/[^/]+/transactions/summary$#', $api_paths ) ), 'the summaries were read from the store-key routes, once each (cached for five minutes)' );
 $list = wp_remote_retrieve_body(
 	wp_remote_get(
 		'http://wordpress/wp-admin/admin.php?page=wc-orders',
@@ -967,6 +993,177 @@ $edit = wp_remote_retrieve_body(
 	)
 );
 ss_assert( false !== strpos( $edit, 'socialscore-not-human' ) && false !== strpos( $edit, 'did not come from a person' ), 'the order screen shows the warning' );
+
+// 8b. The offer popup on a shop page: a shopper with a WooCommerce session and a matching decide answer gets the dialog.
+$jar  = array();
+touch( '/shared/popup-on' );
+$shop = wp_remote_get( $url . '?add-to-cart=' . $product->get_id(), array( 'timeout' => 60, 'redirection' => 0, 'user-agent' => $PERSON, 'headers' => $person_headers ) );
+foreach ( (array) wp_remote_retrieve_header( $shop, 'set-cookie' ) as $line ) {
+	$jar[] = trim( explode( ';', (string) $line )[0] );
+}
+ss_assert( 1 === count( preg_grep( '/^wp_woocommerce_session_/', $jar ) ), 'the shopper got a WooCommerce session cookie (' . count( $jar ) . ' cookies)' );
+// The guest is known by the checkout reference (the cart token of the order sync): the checkout page makes it.
+$checkout_page = wp_remote_retrieve_body( wp_remote_get( wc_get_checkout_url(), array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers + array( 'Cookie' => implode( '; ', $jar ) ) ) ) );
+ss_assert( 1 === preg_match( '/name="ss_checkout_ref" value="([0-9a-f-]{36})"/', $checkout_page, $m_ref ), 'the checkout page of the guest makes the checkout reference' );
+$page_args = array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers + array( 'Cookie' => implode( '; ', $jar ) ) );
+$popup_page = wp_remote_retrieve_body( wp_remote_get( $shop_url, $page_args ) );
+ss_assert( false !== strpos( $popup_page, 'id="socialscore-popup"' ) && false !== strpos( $popup_page, 'role="dialog"' ) && false !== strpos( $popup_page, 'Smoke offer' ) && false !== strpos( $popup_page, 'SMOKE10' ), 'the popup markup renders on the shop page for a session with a matching decide answer' );
+ss_assert( false !== strpos( $popup_page, 'data-cart-token="' . $m_ref[1] . '"' ) && false === strpos( $popup_page, 'data-session-id' ), 'the popup is bound to the cart token of the guest, not to a WooCommerce customer id' );
+ss_assert( 1 === preg_match( '/data-exp="\d+"/', $popup_page ) && 1 === preg_match( '/data-sig-shown="[a-f0-9]{64}"/', $popup_page ) && false === strpos( $popup_page, 'sk_mock' ), 'the popup carries expiring per-event signatures and never the key' );
+preg_match( '/data-event-url="([^"]+)"/', $popup_page, $m_url );
+preg_match( '/data-popup-id="([^"]+)"/', $popup_page, $m_id );
+preg_match( '/data-cart-token="([^"]*)"/', $popup_page, $m_sid );
+preg_match( '/data-exp="(\d+)"/', $popup_page, $m_exp );
+preg_match( '/data-sig-dismissed="([a-f0-9]{64})"/', $popup_page, $m_sig );
+$post_event = function ( $type, $sig, $exp ) use ( $m_url, $m_id, $m_sid ) {
+	return wp_remote_post(
+		html_entity_decode( $m_url[1] ),
+		array(
+			'timeout' => 60,
+			'headers' => array( 'Content-Type' => 'application/json' ),
+			'body'    => wp_json_encode(
+				array(
+					'popup_id'    => $m_id[1],
+					'type'        => $type,
+					'cart_token'  => $m_sid[1],
+					'customer_id' => '',
+					'exp'         => $exp,
+					'sig'         => $sig,
+				)
+			),
+		)
+	);
+};
+$count_events = fn() => count( preg_grep( '#/popups/pp_smoke/events$#', array_map( fn( $l ) => (string) ( json_decode( $l, true )['path'] ?? '' ), array_filter( explode( "\n", (string) file_get_contents( '/shared/api.log' ) ) ) ) ) );
+$before = $count_events();
+$r1     = $post_event( 'dismissed', $m_sig[1], $m_exp[1] );
+$r2     = $post_event( 'dismissed', $m_sig[1], $m_exp[1] );
+ss_assert( 200 === wp_remote_retrieve_response_code( $r1 ) && 200 === wp_remote_retrieve_response_code( $r2 ) && 1 === $count_events() - $before, 'a signed dismissed event reaches SocialScore once; the replay is answered but not sent again' );
+ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'opted_out', $m_sig[1], $m_exp[1] ) ), array( 401, 403 ), true ), 'the dismissed signature does not work for opted_out' );
+ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'dismissed', $m_sig[1], (string) ( (int) $m_exp[1] + 60 ) ) ), array( 401, 403 ), true ), 'a moved expiry time breaks the signature' );
+$old_exp = time() - 10;
+$old_sig = hash_hmac( 'sha256', $m_id[1] . '|' . $m_sid[1] . '||shown|' . $old_exp, wp_salt( 'auth' ) );
+ss_assert( in_array( wp_remote_retrieve_response_code( $post_event( 'shown', $old_sig, $old_exp ) ), array( 401, 403 ), true ), 'an expired signature is refused even when it is correct' );
+// A dismissal is kept in the WooCommerce session: the same shopper, with the session cookie, gets no popup on the next page.
+$post_event_cookie = function ( $type, $sig, $exp ) use ( $m_url, $m_id, $m_sid, $jar ) {
+	return wp_remote_post(
+		html_entity_decode( $m_url[1] ),
+		array(
+			'timeout' => 60,
+			'headers' => array(
+				'Content-Type' => 'application/json',
+				'Cookie'       => implode( '; ', $jar ),
+			),
+			'body'    => wp_json_encode(
+				array(
+					'popup_id'    => $m_id[1],
+					'type'        => $type,
+					'cart_token'  => $m_sid[1],
+					'customer_id' => '',
+					'exp'         => $exp,
+					'sig'         => $sig,
+				)
+			),
+		)
+	);
+};
+ss_assert( 200 === wp_remote_retrieve_response_code( $post_event_cookie( 'dismissed', $m_sig[1], $m_exp[1] ) ), 'the dismissal posted with the session cookie is accepted' );
+$after_dismiss = wp_remote_retrieve_body( wp_remote_get( $shop_url, $page_args ) );
+ss_assert( false === strpos( $after_dismiss, 'socialscore-popup' ) && false === strpos( $after_dismiss, 'SMOKE10' ), 'after the shopper dismissed the popup, another shop page has no popup markup' );
+$after_home = wp_remote_retrieve_body( wp_remote_get( $home, $page_args ) );
+ss_assert( false === strpos( $after_home, 'id="socialscore-popup"' ), 'the dismissed popup stays away on every later page of the session' );
+// 8c. A LOGGED-IN customer dismisses the popup. WordPress treats a cookie request with no REST nonce as nobody's; WooCommerce
+//     then used to delete the customer's session (cart, coupons, cart token). The popup now sends the nonce, and the plugin
+//     never loads a session whose cookie belongs to another user. Over real HTTP, with a real login.
+global $wpdb;
+$sessions   = $wpdb->prefix . 'woocommerce_sessions';
+$cust_login = 'ss_shopper';
+$cust_id    = (int) wp_create_user( $cust_login, 'ss-shopper-pw-1', 'ss-shopper@example.test' );
+ss_assert( $cust_id > 0, 'a customer account was made' );
+( new WP_User( $cust_id ) )->set_role( 'customer' );
+$cookies_of = function ( $res ) {
+	$out = array();
+	foreach ( (array) wp_remote_retrieve_header( $res, 'set-cookie' ) as $line ) {
+		$pair = explode( '=', trim( explode( ';', (string) $line )[0] ), 2 );
+		if ( 2 === count( $pair ) && '' !== $pair[1] && 'deleted' !== $pair[1] ) {
+			$out[ $pair[0] ] = $pair[1];
+		}
+	}
+	return $out;
+};
+$cookie_line = fn( array $c ) => implode( '; ', array_map( fn( $k, $v ) => $k . '=' . $v, array_keys( $c ), $c ) );
+$login       = wp_remote_post(
+	'http://wordpress/wp-login.php',
+	array(
+		'timeout'     => 60,
+		'redirection' => 0,
+		'user-agent'  => $PERSON,
+		'headers'     => $person_headers + array( 'Cookie' => 'wordpress_test_cookie=WP%20Cookie%20check' ),
+		'body'        => array(
+			'log'        => $cust_login,
+			'pwd'        => 'ss-shopper-pw-1',
+			'wp-submit'  => 'Log In',
+			'testcookie' => 1,
+		),
+	)
+);
+$cjar = $cookies_of( $login );
+ss_assert( 1 === count( preg_grep( '/^wordpress_logged_in_/', array_keys( $cjar ) ) ), 'the customer logged in over HTTP' );
+$c_args = fn() => array( 'timeout' => 60, 'redirection' => 0, 'user-agent' => $PERSON, 'headers' => $person_headers + array( 'Cookie' => $cookie_line( $cjar ) ) );
+$cjar   = $cookies_of( wp_remote_get( $url . '?add-to-cart=' . $product->get_id(), $c_args() ) ) + $cjar;
+ss_assert( 1 === count( preg_grep( '/^wp_woocommerce_session_/', array_keys( $cjar ) ) ), 'the logged-in customer has a WooCommerce session cookie' );
+$c_checkout = wp_remote_retrieve_body( wp_remote_get( wc_get_checkout_url(), $c_args() ) );
+ss_assert( 1 === preg_match( '/name="ss_checkout_ref" value="([0-9a-f-]{36})"/', $c_checkout, $c_ref ), 'the checkout page made the customer a checkout reference (cart token)' );
+$session_row = function () use ( $wpdb, $sessions, $cust_id ) {
+	$data = $wpdb->get_var( $wpdb->prepare( "SELECT session_value FROM {$sessions} WHERE session_key = %s", (string) $cust_id ) ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	return null === $data ? null : (array) maybe_unserialize( $data );
+};
+$row = $session_row();
+ss_assert( null !== $row && ! empty( maybe_unserialize( $row['cart'] ?? '' ) ), 'before: the customer has a session row with a cart (' . ( null === $row ? 'no row' : 'row' ) . ')' );
+ss_assert( ! empty( $row[ Pixel::SESSION_REF ] ), 'before: the session holds the cart token' );
+
+$c_page = wp_remote_retrieve_body( wp_remote_get( $shop_url, $c_args() ) );
+ss_assert( false !== strpos( $c_page, 'id="socialscore-popup"' ) && false !== strpos( $c_page, 'SMOKE10' ), 'the popup renders for the logged-in customer' );
+ss_assert( 1 === preg_match( '/data-customer-id="' . $cust_id . '"/', $c_page ), 'the popup is bound to the customer id' );
+ss_assert( 1 === preg_match( '/data-nonce="([a-f0-9]{10})"/', $c_page, $c_nonce ), 'the popup carries a REST nonce for the logged-in customer' );
+foreach ( array( 'event-url' => '([^"]+)', 'popup-id' => '([^"]+)', 'cart-token' => '([^"]*)', 'customer-id' => '([^"]*)', 'exp' => '(\d+)', 'sig-dismissed' => '([a-f0-9]{64})' ) as $attr => $re ) {
+	preg_match( '/data-' . $attr . '="' . $re . '"/', $c_page, $c_attr[ $attr ] );
+}
+$c_post = function ( array $headers ) use ( $c_attr, $c_args ) {
+	$args            = $c_args();
+	$args['headers'] = array( 'Cookie' => $args['headers']['Cookie'], 'Content-Type' => 'application/json' ) + $headers;
+	$args['body']    = wp_json_encode(
+		array(
+			'popup_id'    => $c_attr['popup-id'][1],
+			'type'        => 'dismissed',
+			'cart_token'  => $c_attr['cart-token'][1],
+			'customer_id' => $c_attr['customer-id'][1],
+			'exp'         => $c_attr['exp'][1],
+			'sig'         => $c_attr['sig-dismissed'][1],
+		)
+	);
+	return wp_remote_post( html_entity_decode( $c_attr['event-url'][1] ), $args );
+};
+// (1) Without the nonce (an old cached page): the customer must not lose the session, whatever the answer is.
+$c_post( array() );
+$row = $session_row();
+ss_assert( null !== $row && ! empty( maybe_unserialize( $row['cart'] ?? '' ) ) && ! empty( $row[ Pixel::SESSION_REF ] ), 'a dismissal with no REST nonce does not destroy the logged-in customer\'s session row, cart or cart token' );
+// (2) With the nonce, as the popup sends it.
+$c_res = $c_post( array( 'X-WP-Nonce' => $c_nonce[1] ) );
+ss_assert( 200 === wp_remote_retrieve_response_code( $c_res ), 'the dismissal with the REST nonce is accepted (got ' . wp_remote_retrieve_response_code( $c_res ) . ')' );
+$row = $session_row();
+ss_assert( null !== $row, 'after the dismissal the customer\'s woocommerce_sessions row still exists' );
+ss_assert( ! empty( maybe_unserialize( $row['cart'] ?? '' ) ), 'after the dismissal the cart still has its items' );
+ss_assert( ! empty( $row[ Pixel::SESSION_REF ] ), 'after the dismissal the cart token is still in the session' );
+$still = wp_remote_retrieve_body( wp_remote_get( wc_get_checkout_url(), $c_args() ) );
+ss_assert( false !== strpos( $still, 'Bot mug' ), 'the customer\'s checkout page still lists the cart item' );
+ss_assert( 1 === preg_match( '/name="ss_checkout_ref" value="' . preg_quote( $c_ref[1], '/' ) . '"/', $still ), 'the customer still has the same cart token' );
+$c_next = wp_remote_retrieve_body( wp_remote_get( $shop_url, $c_args() ) );
+ss_assert( false === strpos( $c_next, 'socialscore-popup' ) && false === strpos( $c_next, 'SMOKE10' ), 'the next page of the logged-in customer shows no popup' );
+wp_delete_user( $cust_id );
+unlink( '/shared/popup-on' );
+$other = wp_remote_retrieve_body( wp_remote_get( $home, array( 'timeout' => 60, 'user-agent' => $PERSON, 'headers' => $person_headers ) ) );
+ss_assert( false === strpos( $other, 'id="socialscore-popup"' ), 'a visitor with no session gets no popup' );
 
 // 9. Level 1 sends nothing personal: no identity event was queued by any of it.
 $queued = as_get_scheduled_actions( array( 'hook' => 'socialscore_identity_event' ), 'ids' );

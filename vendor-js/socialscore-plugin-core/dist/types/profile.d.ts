@@ -1,18 +1,27 @@
 import type { SessionClassName } from './pixel.js';
 export type ConfidenceLevel = 'strong' | 'medium' | 'weak';
-export type FieldSource = 'request' | 'collector' | 'vendor' | 'derived' | 'own_data' | 'unknown';
+/**
+ * Where a value came from. The API now sends only `request`, `derived` or `observed`; the older
+ * values stay in the type so a response from before that change still parses. The UI never prints it.
+ */
+export type FieldSource = 'request' | 'observed' | 'derived' | 'collector' | 'vendor' | 'own_data' | 'unknown';
+/**
+ * `source`, `sourceDetail`, `reason` and `collectedAt` are provenance the API stops sending (D1): every
+ * one is optional and nothing in the UI reads it.
+ */
 export interface ProfileField<T = unknown> {
     value?: T;
-    source: FieldSource;
+    source?: FieldSource;
     sourceDetail?: string;
     confidence?: number;
     confidenceLevel?: ConfidenceLevel;
-    reason: string;
+    reason?: string;
     collectedAt?: string;
     masked: boolean;
     /** Score fields only: 70/40 on the value itself. */
     valueLevel?: ConfidenceLevel;
 }
+export type FraudRisk = 'low' | 'medium' | 'high';
 export type CategoryStatus = 'available' | 'empty' | 'not_available' | 'disabled';
 export interface ProfileCategory<F> {
     status: CategoryStatus;
@@ -41,6 +50,7 @@ export interface PlatformEntry {
     checkType: 'email' | 'phone';
     categories?: string[];
     registered: ProfileField<boolean>;
+    /** Provenance the API stops sending (D1). */
     sources?: {
         sourceDetail: string;
         registered?: boolean;
@@ -51,6 +61,8 @@ export interface IdentityFields {
     photos: ProfileField<string>[];
     locations: ProfileField<string>[];
     profileUrls: ProfileField<string>[];
+    language?: ProfileField<string>;
+    currency?: ProfileField<string>;
 }
 export interface ContactFields {
     emailDomain: ProfileField<string>;
@@ -64,7 +76,8 @@ export interface DigitalFootprintFields {
     registeredCount: ProfileField<number>;
     socialMediaAccountsCount: ProfileField<number>;
     chatAccountsCount: ProfileField<number>;
-    breachesCount: ProfileField<number>;
+    /** Breaches are not shown (D3); the key may still arrive. */
+    breachesCount?: ProfileField<number>;
 }
 export interface InterestsFields {
     categories: {
@@ -96,6 +109,8 @@ export interface HealthSignalsFields {
     emailScore: ProfileField<number>;
     phoneScore: ProfileField<number>;
     fraudScore: ProfileField<number>;
+    /** `low`, `medium` or `high`. Absent until the API sends it: the UI then derives it from `fraudScore`. */
+    fraudRisk?: ProfileField<FraudRisk>;
     emailDisposable: ProfileField<boolean>;
     phoneDisposable: ProfileField<boolean>;
     eSignature: ProfileField<boolean>;
@@ -118,6 +133,8 @@ export interface OnSiteBehaviorFields {
     sessions30d: ProfileField<number>;
     lastSeenAt: ProfileField<string>;
     deviceFarm: ProfileField<boolean>;
+    channel?: ProfileField<string>;
+    deviceType?: ProfileField<string>;
 }
 export interface ProfileCategories {
     identity?: ProfileCategory<IdentityFields>;
@@ -140,13 +157,15 @@ export interface ProfileSubject {
     country: string;
     builtAt: string;
     storage: 'stored' | 'not_stored';
-    provenance: 'captured' | 'derived_legacy';
+    /** Provenance the API stops sending (D1). */
+    provenance?: 'captured' | 'derived_legacy';
 }
 export interface Profile {
     schemaVersion: string;
     subject: ProfileSubject;
     categories: ProfileCategories;
     coverage?: {
+        /** Provenance the API stops sending (D1). */
         collectors?: {
             collectedAt?: string;
         };

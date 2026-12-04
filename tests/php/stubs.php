@@ -53,6 +53,9 @@ namespace {
 		public function get_json_params() {
 			return $this->json;
 		}
+		public function get_param( $k ) {
+			return $this->params[ $k ] ?? null;
+		}
 		public function get_header( $name ) {
 			return $this->hdrs[ $name ] ?? null;
 		}
@@ -140,6 +143,10 @@ namespace {
 				'created'            => 1700000000,
 				'items'              => array(),
 				'status'             => 'processing',
+				'payment_method_title' => '',
+				'shipping_method'    => '',
+				'shipping_total'     => 0,
+				'coupon_codes'       => array(),
 			);
 		}
 		public function __call( $name, $args ) {

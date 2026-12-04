@@ -9,3 +9,37 @@
 .socialscore-toast:empty {
 	display: none;
 }
+
+.socialscore-box-visit {
+	margin: 0 0 12px;
+}
+
+.socialscore-box-row {
+	display: flex;
+	justify-content: space-between;
+	gap: 8px;
+	padding: 3px 0;
+}
+
+.socialscore-box-row dt {
+	color: #50575e;
+}
+
+.socialscore-box-row dd {
+	margin: 0;
+	text-align: end;
+}
+
+.socialscore-box-signals {
+	list-style: none;
+	margin: 0 0 12px;
+	padding: 0;
+}
+
+.socialscore-box-signal {
+	margin: 0 0 6px;
+}
+
+.socialscore-box-link {
+	font-weight: 600;
+}

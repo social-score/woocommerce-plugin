@@ -2,6 +2,7 @@
 .ss-pc-dashboard,
 .ss-pc-profile,
 .ss-pc-overview,
+.ss-pc-checks,
 .ss-pc-panel {
   display: flex;
   flex-direction: column;
@@ -133,4 +134,34 @@
 
 .ss-pc-error-text {
   margin: 0 0 calc(var(--ss-space-unit) * 2);
+}
+
+.ss-pc-customer {
+  display: inline-flex;
+  align-items: center;
+  gap: calc(var(--ss-space-unit) * 2);
+}
+
+.ss-pc-avatar {
+  flex: none;
+  width: calc(var(--ss-space-unit) * 8);
+  height: calc(var(--ss-space-unit) * 8);
+  border-radius: var(--ss-radius-full);
+  object-fit: cover;
+}
+
+.ss-pc-avatar-initials {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background-color: var(--ss-color-surface-strong);
+  color: var(--ss-color-text-primary);
+  font-size: var(--ss-font-size-micro);
+  font-weight: var(--ss-font-weight-semibold);
+}
+
+.ss-pc-segments-summary {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--ss-space-unit) * 2);
 }
