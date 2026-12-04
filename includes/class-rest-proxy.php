@@ -79,6 +79,10 @@ class Rest_Proxy {
 				'#^' . $s . '/customers/' . $id . '/session$#D',
 				'#^' . $s . '/orders/' . $id . '/session$#D',
 				'#^/api/v2/segments$#D',
+				'#^' . $s . '/pixel/report$#D',
+				'#^' . $s . '/pixel/orders$#D',
+				'#^' . $s . '/manager$#D',
+				'#^/api/v2/audience/summary$#D',
 			),
 			'PATCH' => array(
 				'#^' . $s . '/settings$#D',
@@ -86,6 +90,8 @@ class Rest_Proxy {
 			),
 			'POST'  => array(
 				'#^' . $s . '/checks$#D',
+				'#^' . $s . '/popups/decide$#D',
+				'#^' . $s . '/popups/' . $id . '/events$#D',
 			),
 		);
 	}

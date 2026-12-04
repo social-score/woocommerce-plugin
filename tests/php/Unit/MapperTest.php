@@ -75,6 +75,50 @@ class MapperTest extends TestCase {
 		$this->assertSame( 'BG', $row['shipping_country'] );
 	}
 
+	public function test_order_row_carries_status_payment_and_shipping() {
+		$row = Mapper::order(
+			$this->order(
+				array(
+					'status'               => 'completed',
+					'payment_method_title' => 'PayPal',
+					'shipping_method'      => 'Flat rate',
+					'shipping_total'       => '5.50',
+				)
+			)
+		);
+		$this->assertSame( 'completed', $row['status'] );
+		$this->assertSame( 'PayPal', $row['payment_method'], 'the gateway title, not its id' );
+		$this->assertSame( 'Flat rate', $row['shipping_method'] );
+		$this->assertSame( 5.5, $row['shipping_total'] );
+	}
+
+	public function test_order_states_become_the_words_of_the_api() {
+		foreach ( array(
+			'pending'    => 'pending',
+			'on-hold'    => 'pending',
+			'wc-on-hold' => 'pending',
+			'processing' => 'processing',
+			'completed'  => 'completed',
+			'cancelled'  => 'cancelled',
+			'refunded'   => 'refunded',
+			'failed'     => 'failed',
+		) as $wc => $api ) {
+			$this->assertSame( $api, Mapper::status( $wc ), $wc );
+		}
+		$this->assertNull( Mapper::status( 'wc-shipped-by-a-plugin' ) );
+		$this->assertArrayNotHasKey( 'status', Mapper::order( $this->order( array( 'status' => 'my-custom-state' ) ) ) );
+	}
+
+	public function test_empty_payment_and_shipping_are_left_out_and_long_ones_are_cut() {
+		$row = Mapper::order( $this->order() );
+		$this->assertArrayNotHasKey( 'payment_method', $row );
+		$this->assertArrayNotHasKey( 'shipping_method', $row );
+		$this->assertSame( 0.0, $row['shipping_total'], 'free shipping is a zero, not a missing value' );
+		$long = Mapper::order( $this->order( array( 'payment_method_title' => str_repeat( 'ж', 100 ), 'shipping_method' => str_repeat( 's', 100 ) ) ) );
+		$this->assertSame( 64, mb_strlen( $long['payment_method'], 'UTF-8' ) );
+		$this->assertSame( 64, strlen( $long['shipping_method'] ) );
+	}
+
 	public function test_values_are_cut_to_what_the_api_accepts() {
 		$items = array();
 		for ( $i = 1; $i <= 205; $i++ ) {

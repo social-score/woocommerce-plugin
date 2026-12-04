@@ -36,6 +36,8 @@ class Sync {
 	public function register() {
 		add_action( 'woocommerce_new_order', array( $this, 'queue_order' ), 10, 1 );
 		add_action( 'woocommerce_update_order', array( $this, 'queue_order' ), 10, 1 );
+		// The new status, the payment and the shipping reach SocialScore again whenever the shop changes the state of an order.
+		add_action( 'woocommerce_order_status_changed', array( $this, 'queue_order' ), 10, 1 );
 		add_action( 'woocommerce_created_customer', array( $this, 'queue_new_customer' ), 10, 1 );
 		add_action( 'profile_update', array( $this, 'queue_customer' ), 10, 1 );
 
