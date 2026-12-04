@@ -40,6 +40,23 @@ describe( 'popup', () => {
 		expect( init.credentials ).toBe( 'same-origin' );
 	} );
 
+	it( 'sends the REST nonce of a logged-in customer as X-WP-Nonce on every event, and none for a guest', () => {
+		const root = markup();
+		root.dataset.nonce = 'n0nce';
+		setupPopup( root );
+		( root.querySelector( '[data-ss-action="dismissed"]' ) as HTMLElement ).click();
+		expect( fetchMock ).toHaveBeenCalledTimes( 2 );
+		fetchMock.mock.calls.forEach( ( [ , init ] ) => {
+			expect( init.headers[ 'X-WP-Nonce' ] ).toBe( 'n0nce' );
+			expect( init.headers[ 'Content-Type' ] ).toBe( 'application/json' );
+			expect( init.credentials ).toBe( 'same-origin' );
+		} );
+		const guest = markup();
+		fetchMock.mockClear();
+		setupPopup( guest );
+		expect( fetchMock.mock.calls[ 0 ][ 1 ].headers ).toEqual( { 'Content-Type': 'application/json' } );
+	} );
+
 	it( 'each event carries the signature made for that kind of event', () => {
 		const root = markup();
 		setupPopup( root );

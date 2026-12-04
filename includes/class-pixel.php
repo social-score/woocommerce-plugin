@@ -553,6 +553,11 @@ class Pixel {
 			'currency' => (string) get_woocommerce_currency(),
 			'storeApi' => esc_url_raw( rest_url( 'wc/store/v1/' ) ),
 		);
+		// A logged-in customer's request without the REST nonce is treated by WordPress as nobody's, which makes WooCommerce drop the customer's session.
+		$nonce = Popup::rest_nonce();
+		if ( '' !== $nonce ) {
+			$config['restNonce'] = $nonce;
+		}
 		// The Checkout block posts the reference back as Store API extension data: the bundle reads it from here.
 		if ( function_exists( 'is_checkout' ) && is_checkout() && ! ( function_exists( 'is_order_received_page' ) && is_order_received_page() ) && ! ( function_exists( 'is_checkout_pay_page' ) && is_checkout_pay_page() ) ) {
 			$cart = function_exists( 'WC' ) ? WC()->cart : null;

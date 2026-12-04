@@ -402,6 +402,56 @@ class PopupTest extends TestCase {
 		$this->assertCount( $calls, $this->http, 'no new decide call, cached or not' );
 	}
 
+	public function test_a_logged_in_customer_gets_the_rest_nonce_and_a_guest_gets_none() {
+		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
+		$this->assertStringContainsString( 'data-nonce=""', $this->render(), 'a guest has no account to keep' );
+		Functions\when( 'is_user_logged_in' )->justReturn( true );
+		Functions\when( 'wp_get_current_user' )->justReturn( (object) array( 'ID' => 7, 'user_email' => 'a@b.bg' ) );
+		$this->transients = array();
+		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
+		$this->assertStringContainsString( 'data-nonce="nonce123"', $this->render() );
+	}
+
+	/**
+	 * A dismissal with no WooCommerce session loaded yet, as in a REST request, under the given cookie and current user.
+	 *
+	 * @param string|null $cookie  Session cookie value or null for none.
+	 * @param int         $user_id Current user id.
+	 * @return int How many times WooCommerce was asked to load the cart (and so the session).
+	 */
+	private function dismiss_with_cookie( $cookie, $user_id ) {
+		$loads = 0;
+		$wc    = (object) array( 'session' => null );
+		Functions\when( 'WC' )->justReturn( $wc );
+		Functions\when( 'get_current_user_id' )->justReturn( $user_id );
+		Functions\when( 'wc_load_cart' )->alias(
+			function () use ( &$loads, $wc ) {
+				++$loads;
+				$wc->session = $this->session;
+			}
+		);
+		unset( $_COOKIE[ 'wp_woocommerce_session_' ] );
+		if ( null !== $cookie ) {
+			$_COOKIE['wp_woocommerce_session_'] = $cookie;
+		}
+		$this->assertSame( 200, ( new Popup() )->handle_event( $this->event( $this->signed( 'dismissed' ) ) )->status );
+		unset( $_COOKIE['wp_woocommerce_session_'] );
+		return $loads;
+	}
+
+	public function test_the_session_of_a_registered_customer_is_never_loaded_when_that_customer_is_not_the_current_user() {
+		$this->assertSame( 0, $this->dismiss_with_cookie( '7||1900000000||1900000000|hash', 0 ), 'nobody logged in' );
+		$this->assertSame( 0, $this->dismiss_with_cookie( '7|1900000000|1900000000|hash', 8 ), 'somebody else logged in' );
+		$this->assertNull( $this->session->get( Popup::DISMISSED ), 'nothing was written to a session that was not loaded' );
+	}
+
+	public function test_the_session_is_loaded_for_the_logged_in_owner_a_guest_cookie_and_no_cookie() {
+		$this->assertSame( 1, $this->dismiss_with_cookie( '7|1900000000|1900000000|hash', 7 ) );
+		$this->assertSame( array( '17' ), $this->session->get( Popup::DISMISSED ) );
+		$this->assertSame( 1, $this->dismiss_with_cookie( 't_abc123|1900000000|1900000000|hash', 0 ) );
+		$this->assertSame( 1, $this->dismiss_with_cookie( null, 0 ) );
+	}
+
 	public function test_a_dismissed_popup_stays_hidden_when_decide_returns_it_again() {
 		$this->decide_answer( array( 'show' => true, 'popup' => $this->popup() ) );
 		$this->session->data[ Popup::DISMISSED ] = array( '17' );

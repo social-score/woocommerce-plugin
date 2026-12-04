@@ -24,8 +24,14 @@ export function setupPopup(root: HTMLElement): void {
 			exp: data.exp ?? '',
 			sig: (type === 'shown' ? data.sigShown : type === 'dismissed' ? data.sigDismissed : data.sigOptedOut) ?? '',
 		});
+		// The REST nonce keeps a logged-in customer logged in for the request; without it WordPress treats the request as nobody's
+		// and WooCommerce drops the customer's session. A guest has none.
+		const headers: Record<string, string> = { 'Content-Type': 'application/json' };
+		if (data.nonce) {
+			headers['X-WP-Nonce'] = data.nonce;
+		}
 		try {
-			void fetch(data.eventUrl ?? '', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body, credentials: 'same-origin', keepalive: true }).catch(() => undefined);
+			void fetch(data.eventUrl ?? '', { method: 'POST', headers, body, credentials: 'same-origin', keepalive: true }).catch(() => undefined);
 		} catch {
 			// A failed report must never break the shop page.
 		}

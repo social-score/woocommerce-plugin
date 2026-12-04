@@ -946,6 +946,7 @@ class PixelTest extends TestCase {
 		$this->assertNotNull( $deps, 'the events bundle is enqueued' );
 		$this->assertSame( array( 'socialscore-pixel' ), $deps );
 		$this->assertStringContainsString( '"storeApi":"https:\/\/shop.test\/wp-json\/wc\/store\/v1\/"', implode( '', $this->inline['socialscore-pixel-events'] ) );
+		$this->assertStringNotContainsString( 'restNonce', implode( '', $this->inline['socialscore-pixel-events'] ), 'a guest has no REST nonce' );
 	}
 
 	public function test_the_lookup_waits_two_seconds_at_most() {

@@ -126,9 +126,33 @@ class Popup {
 	private static function session() {
 		$wc = function_exists( 'WC' ) ? WC() : null;
 		if ( $wc && empty( $wc->session ) && function_exists( 'wc_load_cart' ) ) {
+			// A session cookie of a registered customer, with nobody (or somebody else) logged in on this request, makes
+			// WooCommerce destroy that customer's session: the cart, the coupons and the cart token would be lost.
+			if ( self::cookie_belongs_to_other_user() ) {
+				return null;
+			}
 			wc_load_cart();
 		}
 		return $wc && ! empty( $wc->session ) ? $wc->session : null;
+	}
+
+	/**
+	 * Whether the WooCommerce session cookie of the request names a registered customer who is not the current user.
+	 * The cookie value starts with the customer id: a number for a registered customer, `t_...` for a guest.
+	 *
+	 * @return bool
+	 */
+	private static function cookie_belongs_to_other_user() {
+		$name = apply_filters( 'woocommerce_cookie', 'wp_woocommerce_session_' . ( defined( 'COOKIEHASH' ) ? COOKIEHASH : '' ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WooCommerce's own hook.
+		if ( empty( $_COOKIE[ $name ] ) || ! is_string( $_COOKIE[ $name ] ) ) {
+			return false;
+		}
+		$parts = explode( '|', sanitize_text_field( wp_unslash( $_COOKIE[ $name ] ) ) );
+		$owner = rawurldecode( $parts[0] );
+		if ( 1 !== preg_match( '/^[0-9]+$/D', $owner ) ) {
+			return false;
+		}
+		return (int) get_current_user_id() !== (int) $owner;
 	}
 
 	/**
@@ -245,6 +269,16 @@ class Popup {
 	}
 
 	/**
+	 * The REST nonce of the logged-in customer, so the event request keeps the customer logged in (without it WordPress
+	 * treats the request as nobody's). A guest has no account to keep and gets none: a nonce in a cached page would go stale.
+	 *
+	 * @return string
+	 */
+	public static function rest_nonce() {
+		return is_user_logged_in() ? (string) wp_create_nonce( 'wp_rest' ) : '';
+	}
+
+	/**
 	 * The dialog, hidden until the script opens it.
 	 *
 	 * @param array  $popup      Popup from decide().
@@ -256,7 +290,7 @@ class Popup {
 		$customer_id = $visitor['customer_external_id'] ?? '';
 		$exp         = time() + self::EVENT_TTL;
 		$html        = sprintf(
-			'<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="%1$s" data-popup-id="%2$s" data-cart-token="%3$s" data-customer-id="%4$s" data-exp="%5$d" data-sig-shown="%6$s" data-sig-dismissed="%7$s" data-sig-opted-out="%8$s">',
+			'<div id="socialscore-popup" class="socialscore-popup" hidden data-event-url="%1$s" data-nonce="%9$s" data-popup-id="%2$s" data-cart-token="%3$s" data-customer-id="%4$s" data-exp="%5$d" data-sig-shown="%6$s" data-sig-dismissed="%7$s" data-sig-opted-out="%8$s">',
 			esc_url( rest_url( Rest_Proxy::NAMESPACE_ . self::ROUTE ) ),
 			esc_attr( $popup['id'] ),
 			esc_attr( $cart_token ),
@@ -264,7 +298,8 @@ class Popup {
 			$exp,
 			esc_attr( self::sign( $popup['id'], $cart_token, $customer_id, 'shown', $exp ) ),
 			esc_attr( self::sign( $popup['id'], $cart_token, $customer_id, 'dismissed', $exp ) ),
-			esc_attr( self::sign( $popup['id'], $cart_token, $customer_id, 'opted_out', $exp ) )
+			esc_attr( self::sign( $popup['id'], $cart_token, $customer_id, 'opted_out', $exp ) ),
+			esc_attr( self::rest_nonce() )
 		);
 		$html       .= '<div class="socialscore-popup-backdrop"></div>';
 		$html       .= '<div class="socialscore-popup-dialog" role="dialog" aria-modal="true" aria-labelledby="socialscore-popup-title" aria-describedby="socialscore-popup-body" tabindex="-1">';
@@ -303,6 +338,7 @@ class Popup {
 				'aria-labelledby'    => true,
 				'aria-describedby'   => true,
 				'data-event-url'     => true,
+				'data-nonce'         => true,
 				'data-popup-id'      => true,
 				'data-cart-token'    => true,
 				'data-customer-id'   => true,
