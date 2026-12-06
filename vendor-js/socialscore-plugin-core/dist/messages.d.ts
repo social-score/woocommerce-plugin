@@ -146,7 +146,7 @@ export declare const messages: {
     readonly 'profile.row.name': "Name";
     readonly 'profile.row.mainInterests': "Main interests";
     readonly 'profile.row.visitorKind': "Human or bot";
-    readonly 'profile.row.socialSignals': "Social signals";
+    readonly 'profile.row.socialSignals': "Digital Signals";
     readonly 'profile.row.segments': "Similarity segments";
     readonly 'profile.row.deviceType': "Device type";
     readonly 'profile.row.language': "Language";
@@ -188,7 +188,7 @@ export declare const messages: {
     readonly 'settings.trigger.everyAccount': "For every account (including existing ones)";
     readonly 'settings.trigger.orderNewCustomer': "On an order from a new customer";
     readonly 'settings.trigger.orderAnyCustomer': "On an order from any customer";
-    readonly 'settings.trigger.manualOnly': "Manual only (Check button)";
+    readonly 'settings.trigger.manualOnly': "Manual only (Explore full profile button)";
     readonly 'settings.costPreview': "Turning this on will run up to {count} Explores. {reused} customers already have a valid check and cost nothing.";
     readonly 'settings.costLoading': "Counting how many checks this will run...";
     readonly 'settings.costConfirm': "Turn on for every account";

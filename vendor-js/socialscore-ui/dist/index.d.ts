@@ -72,6 +72,6 @@ export { BarList, LineChart, PieChart, StackedBars } from './components/Charts/i
 export type { BarListItem, BarListProps, LineChartProps, LinePoint, PieChartProps, PieSlice, StackedBarRow, StackedBarsProps, StackKind, } from './components/Charts/index.js';
 export { PERIOD_CHOICES, PERIOD_LABELS, PeriodPicker, mondayOf, periodIsValid, periodToQuery, } from './components/PeriodPicker/index.js';
 export type { PeriodChoice, PeriodPickerProps, PeriodQuery, PeriodValue, } from './components/PeriodPicker/index.js';
-export { ManagerDashboard } from './components/ManagerDashboard/index.js';
+export { ManagerDashboard, reasonText } from './components/ManagerDashboard/index.js';
 export type { AdvertisingSection, AudienceSection, ManagerDashboardProps, ManagerPayload, ManagerSection, Money, OrdersSection, SectionState, StoreSection, TrafficSection, } from './components/ManagerDashboard/index.js';
 export { deltaRatio } from './internal/format.js';
