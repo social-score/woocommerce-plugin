@@ -143,6 +143,15 @@ class BotGuardTest extends TestCase {
 		$this->assertSame( 'flag', Pixel::state()['bot_mode'] );
 	}
 
+	public function test_the_store_mode_is_flag_by_default_and_substitute_or_block_from_the_state() {
+		$this->server_says( 'substitute' );
+		$this->assertSame( 'substitute', Bot_Guard::store_mode() );
+		$this->server_says( 'block' );
+		$this->assertSame( 'block', Bot_Guard::store_mode() );
+		$this->server_says( 'ban-hammer' );
+		$this->assertSame( 'flag', Bot_Guard::store_mode() );
+	}
+
 	public function test_a_mode_the_server_invents_is_flag() {
 		$this->server_says( 'ban-hammer' );
 		$this->assertSame( 'flag', Pixel::state()['bot_mode'] );

@@ -16,6 +16,7 @@ class ReportsPageTest extends TestCase {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\when( 'wp_kses_post' )->returnArg();
 		Functions\when( 'wp_kses' )->returnArg();
+		Functions\when( 'wp_kses_allowed_html' )->justReturn( array() );
 		Functions\when( 'esc_textarea' )->alias( fn( $t ) => htmlspecialchars( (string) $t, ENT_QUOTES ) );
 		Functions\when( 'number_format_i18n' )->alias( fn( $n ) => number_format( (float) $n, 0, '.', ',' ) );
 		Functions\when( 'wc_get_orders' )->justReturn( array() );
@@ -141,10 +142,59 @@ class ReportsPageTest extends TestCase {
 			),
 		);
 		$html                               = Reports_Page::server_html();
-		$this->assertStringContainsString( 'Bad bots', $html );
-		$this->assertStringContainsString( '>4<', $html );
+		$this->assertStringContainsString( 'AI agents', $html );
+		$this->assertStringContainsString( 'Known bots', $html );
 		$this->assertStringContainsString( '>9<', $html );
+		$this->assertStringNotContainsString( '>4<', $html, 'bad bots are shown in the box, not in this table' );
 		$this->assertStringContainsString( 'no cookie and no JavaScript', $html );
+	}
+
+	private function seen_by_server() {
+		$this->options[ Bot_Stats::OPTION ] = array(
+			gmdate( 'Y-m-d' ) => array(
+				'bad_bot'  => 4,
+				'ai_agent' => 7,
+				'info_bot' => 9,
+			),
+		);
+	}
+
+	public function test_the_bad_bots_box_shows_sessions_orders_share_server_requests_and_the_mode() {
+		$this->seen_by_server();
+		$this->http_responder = $this->pixel_on();
+		$html                 = Reports_Page::bad_bots_html( $this->report() );
+		$this->assertStringContainsString( '150 sessions of bad bots (16% of all sessions) and 1 orders', $html, '150 of 951 sessions' );
+		$this->assertStringContainsString( 'Bad-bot requests seen by this server, last 30 days: 4', $html );
+		$this->assertStringContainsString( 'Block: the request of a bad bot is stopped', $html, 'the mode of the store' );
+		$this->assertStringNotContainsString( '<script>', $html );
+	}
+
+	public function test_the_bad_bots_box_holds_the_other_bots_in_a_detail() {
+		$this->seen_by_server();
+		$html = Reports_Page::bad_bots_html( $this->report() );
+		$this->assertSame( 1, preg_match( '#<details><summary>Other bots seen by this server</summary>(.*)</details>#s', $html, $m ) );
+		$this->assertStringContainsString( 'AI agents</td><td>7<', $m[1] );
+		$this->assertStringContainsString( 'Known bots</td><td>9<', $m[1] );
+		$this->assertStringNotContainsString( 'Bad bots', $m[1] );
+		$this->assertStringContainsString( 'Flag (default)', $html, 'the default mode when the server says nothing' );
+	}
+
+	public function test_the_bad_bots_box_counts_zero_without_a_report_or_a_bad_bot_row() {
+		$this->seen_by_server();
+		$error = Reports_Page::bad_bots_html( new \WP_Error( 'http_500' ) );
+		$this->assertStringContainsString( 'no bad-bot sessions were counted (0 sessions, 0 orders)', $error );
+		$this->assertStringContainsString( 'last 30 days: 4', $error, 'the server count does not need the report' );
+		$none = Reports_Page::bad_bots_html( array( 'series' => array( array( 'key' => 'human', 'sessions' => 5, 'orders' => 1 ) ) ) );
+		$this->assertStringContainsString( 'no bad-bot sessions were counted', $none );
+	}
+
+	public function test_the_bad_bots_card_is_printed_when_the_report_failed() {
+		$this->http_responder = fn() => self::response( 403, array( 'detail' => 'permission_required' ) );
+		$html                 = $this->render();
+		$this->assertStringContainsString( '<h2>Bad bots</h2>', $html );
+		$this->assertStringContainsString( 'no bad-bot sessions were counted', $html );
+		$this->assertStringContainsString( '<details><summary>Other bots seen by this server', $html );
+		$this->assertStringContainsString( 'page=socialscore-settings', $html );
 	}
 
 	public function test_flagged_orders_are_listed_as_warnings_with_their_reasons() {

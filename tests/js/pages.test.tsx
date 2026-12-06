@@ -8,10 +8,10 @@ const STORE = '/api/v2/stores/42';
 
 const MANAGER = {
 	period: 'last_30_days',
-	traffic: { state: 'no_pixel', reason: 'The Pixel is off.' },
-	orders: { state: 'no_pixel', reason: 'The Pixel is off.' },
-	audience: { state: 'locked', reason: 'Paid plan.' },
-	advertising: { state: 'locked', reason: 'Paid plan.' },
+	traffic: { state: 'no_pixel', reason: 'pixel_not_enabled' },
+	orders: { state: 'no_pixel', reason: 'pixel_not_enabled' },
+	audience: { state: 'locked', reason: 'plan_required' },
+	advertising: { state: 'locked', reason: 'plan_required' },
 	store: { verified_customers: 12, verified_orders: 9, business_buyers: 5, risky_orders: 6 },
 };
 
@@ -67,7 +67,7 @@ describe( 'screens of the menu', () => {
 		const host = routedHost( { [ `GET ${ STORE }/manager?period=last_30_days` ]: { body: MANAGER } } );
 		render( <App host={ host } storeId="42" screen="traffic" /> );
 		await waitFor( () => expect( host.calls() ).toContain( `GET ${ STORE }/manager?period=last_30_days` ) );
-		await screen.findByText( 'The Pixel is off.' );
+		await screen.findByText( 'Turn on the Pixel for your site to see this.' );
 		expect( screen.queryByText( 'Verified customers' ) ).toBeNull();
 	} );
 

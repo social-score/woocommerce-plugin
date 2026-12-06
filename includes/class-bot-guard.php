@@ -467,9 +467,18 @@ class Bot_Guard {
 	 *
 	 * @return string
 	 */
-	private function mode() {
+	public static function store_mode() {
 		$state = Pixel::state();
 		return isset( $state['bot_mode'] ) && in_array( $state['bot_mode'], array( self::MODE_SUBSTITUTE, self::MODE_BLOCK ), true ) ? $state['bot_mode'] : self::MODE_FLAG;
+	}
+
+	/**
+	 * The mode of the store.
+	 *
+	 * @return string
+	 */
+	private function mode() {
+		return self::store_mode();
 	}
 
 	/**

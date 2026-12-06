@@ -9,3 +9,5 @@ export declare function formatMoney(amount: number, currency: string): string;
 export declare function formatMoneyMap(map: Record<string, number>): string[];
 /** Change against the previous period as a ratio, or null when there is nothing to compare with. */
 export declare function deltaRatio(current: number | null | undefined, previous: number | null | undefined): number | null;
+/** Change of a money map against the previous period. Only when both have the one same currency; currencies are never mixed. */
+export declare function moneyDelta(current: Record<string, number> | null | undefined, previous: Record<string, number> | null | undefined): number | null;

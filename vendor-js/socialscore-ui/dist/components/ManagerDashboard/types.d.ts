@@ -32,6 +32,15 @@ export interface TrafficSection extends TrafficNumbers {
     }[];
     comparison?: TrafficNumbers;
 }
+export interface OrdersChannel {
+    channel: string;
+    orders: number;
+    conversion?: number | null;
+    aov?: Money | null;
+    visitors?: number;
+    abandoned?: number;
+    human_carts?: number;
+}
 export interface OrdersNumbers {
     total?: number;
     completed?: number;
@@ -40,18 +49,13 @@ export interface OrdersNumbers {
     share_added_to_cart?: number | null;
     aov?: Money | null;
     revenue?: Money | null;
+    channels?: OrdersChannel[];
 }
 export interface OrdersSection extends OrdersNumbers {
     top_products?: {
         product_id?: string;
         name: string;
         quantity: number;
-    }[];
-    channels?: {
-        channel: string;
-        orders: number;
-        conversion?: number | null;
-        aov?: Money | null;
     }[];
     /** Names of fields withheld on the free plan; their values are null. */
     locked?: string[];
@@ -97,6 +101,7 @@ export interface AdvertisingNumbers {
     clicks?: number | null;
     orders?: number | null;
     revenue?: Money | null;
+    other_spend?: Money | null;
 }
 export interface AdvertisingSection extends AdvertisingNumbers {
     connected?: {
@@ -108,7 +113,6 @@ export interface AdvertisingSection extends AdvertisingNumbers {
         amount: number;
         currency: string;
     } | null;
-    other_spend?: Money | null;
     locked?: string[];
     comparison?: AdvertisingNumbers;
 }

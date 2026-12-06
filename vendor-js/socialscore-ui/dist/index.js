@@ -88,12 +88,12 @@ function C({ label: e, value: r, options: i, onChange: a, placeholder: o, emptyT
 	}), A = Array.isArray(r), j = r ?? "", M = (e) => Array.isArray(j) ? j.includes(e.value) : e.value === j, N = k.findIndex(M), [P, F] = h(!1), [I, L] = h(-1), ee = m({
 		text: "",
 		timer: 0
-	}), R = k.flatMap((e, t) => e.disabled ? [] : [t]), z = !!l, B = (e) => {
+	}), R = k.flatMap((e, t) => e.disabled ? [] : [t]), te = !!l, z = (e) => {
 		f || (L(e), F(!0));
-	}, V = () => F(!1), H = (e) => {
+	}, B = () => F(!1), V = (e) => {
 		let t = k[e];
 		t && !t.disabled && (a(t.value), A || F(!1));
-	}, te = (e) => {
+	}, ne = (e) => {
 		if (R.length === 0) return;
 		let t = R.indexOf(I);
 		if (t === -1) {
@@ -102,20 +102,20 @@ function C({ label: e, value: r, options: i, onChange: a, placeholder: o, emptyT
 		}
 		let n = Math.min(Math.max(t + e, 0), R.length - 1);
 		L(R[n]);
-	}, U = () => N !== -1 && !k[N].disabled ? N : R[0] ?? -1, ne = (e) => {
+	}, H = () => N !== -1 && !k[N].disabled ? N : R[0] ?? -1, re = (e) => {
 		let t = ee.current;
 		window.clearTimeout(t.timer), t.text += e.toLowerCase(), t.timer = window.setTimeout(() => {
 			t.text = "";
 		}, 500);
 		let n = (e) => typeof k[e].label == "string" || typeof k[e].label == "number" ? String(k[e].label).toLowerCase().startsWith(t.text) : k[e].value.toLowerCase().startsWith(t.text), r = R.indexOf(I), i = [...R.slice(r + 1), ...R.slice(0, r + 1)].find(n);
 		i !== void 0 && (P || F(!0), L(i));
-	}, re = (e) => {
+	}, ie = (e) => {
 		if (!(f || e.altKey || e.ctrlKey || e.metaKey)) switch (e.key) {
 			case "ArrowDown":
-				e.preventDefault(), P ? te(1) : B(U());
+				e.preventDefault(), P ? ne(1) : z(H());
 				break;
 			case "ArrowUp":
-				e.preventDefault(), P ? te(-1) : B(U());
+				e.preventDefault(), P ? ne(-1) : z(H());
 				break;
 			case "Home":
 				e.preventDefault(), P || F(!0), L(R[0] ?? -1);
@@ -125,20 +125,20 @@ function C({ label: e, value: r, options: i, onChange: a, placeholder: o, emptyT
 				break;
 			case "Enter":
 			case " ":
-				e.preventDefault(), P ? H(I) : B(U());
+				e.preventDefault(), P ? V(I) : z(H());
 				break;
 			case "Escape":
-				P && (e.preventDefault(), V());
+				P && (e.preventDefault(), B());
 				break;
-			default: e.key.length === 1 && ne(e.key);
+			default: e.key.length === 1 && re(e.key);
 		}
-	}, W = k.filter(M), G;
-	G = _ && j.length > 0 ? _(j) : W.length > 0 ? W.map((e, t) => /* @__PURE__ */ n("span", { children: [t > 0 && ", ", e.label] }, e.value)) : /* @__PURE__ */ t("span", {
+	}, U = k.filter(M), W;
+	W = _ && j.length > 0 ? _(j) : U.length > 0 ? U.map((e, t) => /* @__PURE__ */ n("span", { children: [t > 0 && ", ", e.label] }, e.value)) : /* @__PURE__ */ t("span", {
 		className: "ss-select-placeholder",
 		children: o
 	});
-	let ie = [c ? E : void 0, z ? D : void 0].filter(Boolean).join(" "), ae = ["ss-select-trigger"];
-	return p === "sm" && ae.push("ss-select-trigger--sm"), z && ae.push("ss-select-trigger--error"), f && ae.push("ss-select-trigger--disabled"), /* @__PURE__ */ n("div", {
+	let ae = [c ? E : void 0, te ? D : void 0].filter(Boolean).join(" "), oe = ["ss-select-trigger"];
+	return p === "sm" && oe.push("ss-select-trigger--sm"), te && oe.push("ss-select-trigger--error"), f && oe.push("ss-select-trigger--disabled"), /* @__PURE__ */ n("div", {
 		className: x ? `ss-field ${x}` : "ss-field",
 		children: [
 			e && /* @__PURE__ */ n("span", {
@@ -155,7 +155,7 @@ function C({ label: e, value: r, options: i, onChange: a, placeholder: o, emptyT
 				children: [/* @__PURE__ */ n("div", {
 					id: C,
 					role: "combobox",
-					className: ae.join(" "),
+					className: oe.join(" "),
 					tabIndex: f ? -1 : 0,
 					"aria-haspopup": "listbox",
 					"aria-expanded": P,
@@ -165,14 +165,14 @@ function C({ label: e, value: r, options: i, onChange: a, placeholder: o, emptyT
 					"aria-label": e ? void 0 : b,
 					"aria-required": u || void 0,
 					"aria-disabled": f || void 0,
-					"aria-invalid": z || void 0,
-					"aria-describedby": ie || void 0,
-					onClick: () => P ? V() : B(U()),
-					onBlur: V,
-					onKeyDown: re,
+					"aria-invalid": te || void 0,
+					"aria-describedby": ae || void 0,
+					onClick: () => P ? B() : z(H()),
+					onBlur: B,
+					onKeyDown: ie,
 					children: [/* @__PURE__ */ t("span", {
 						className: "ss-select-value",
-						children: G
+						children: W
 					}), /* @__PURE__ */ t("svg", {
 						className: P ? "ss-select-arrow ss-select-arrow--open" : "ss-select-arrow",
 						viewBox: "0 0 12 8",
@@ -207,7 +207,7 @@ function C({ label: e, value: r, options: i, onChange: a, placeholder: o, emptyT
 							"aria-disabled": e.disabled || void 0,
 							onMouseDown: (e) => e.preventDefault(),
 							onMouseMove: () => !e.disabled && L(n),
-							onClick: () => H(n),
+							onClick: () => V(n),
 							children: e.label
 						}, e.value);
 					})]
@@ -223,7 +223,7 @@ function C({ label: e, value: r, options: i, onChange: a, placeholder: o, emptyT
 				className: "ss-field-hint",
 				children: c
 			}),
-			z && /* @__PURE__ */ t("span", {
+			te && /* @__PURE__ */ t("span", {
 				id: D,
 				className: "ss-field-error",
 				role: "alert",
@@ -595,7 +595,7 @@ function R(e, t = L, n = !1) {
 }
 //#endregion
 //#region src/components/LevelIndicator/LevelIndicator.tsx
-function z({ value: e, thresholds: r = L, inverted: i = !1, level: a, label: o, valueLabel: s, showLevelName: c = !1, levelNames: l = ee, className: u }) {
+function te({ value: e, thresholds: r = L, inverted: i = !1, level: a, label: o, valueLabel: s, showLevelName: c = !1, levelNames: l = ee, className: u }) {
 	let f = d(), p = Number.isFinite(e) ? Math.min(100, Math.max(0, e)) : 0, m = a ?? R(p, r, i), h = ["ss-level"];
 	return u && h.push(u), /* @__PURE__ */ n("div", {
 		className: h.join(" "),
@@ -613,7 +613,7 @@ function z({ value: e, thresholds: r = L, inverted: i = !1, level: a, label: o, 
 				"aria-valuenow": p,
 				"aria-valuetext": a ? `${p}%` : `${p}%, ${l[m]}`,
 				"aria-labelledby": o ? f : void 0,
-				"aria-label": o ? void 0 : "Score",
+				"aria-label": o ? void 0 : "Level",
 				children: /* @__PURE__ */ t("div", {
 					className: `ss-level-fill ss-level-fill-${m}`,
 					style: { width: `${p}%` }
@@ -629,19 +629,19 @@ function z({ value: e, thresholds: r = L, inverted: i = !1, level: a, label: o, 
 }
 //#endregion
 //#region src/classes.ts
-function B(...e) {
+function z(...e) {
 	return e.filter(Boolean).join(" ");
 }
 //#endregion
 //#region src/components/LockedSection/LockedSection.tsx
-function V(e) {
+function B(e) {
 	e && e.setAttribute("inert", "");
 }
-function H({ title: r, description: i, requiredPlan: a, upgradeLabel: o = "Upgrade plan", upgradeHref: s, onUpgrade: c, preview: l, headingLevel: u = 3, className: f }) {
+function V({ title: r, description: i, requiredPlan: a, upgradeLabel: o = "Upgrade plan", upgradeHref: s, onUpgrade: c, preview: l, headingLevel: u = 3, className: f }) {
 	let p = d(), m = `h${u}`, h = ["ss-locked"];
 	l && h.push("ss-locked-with-preview"), f && h.push(f);
 	let g = /* @__PURE__ */ n("div", {
-		className: B("ss-locked-panel", !!l && "ss-locked-panel-raised"),
+		className: z("ss-locked-panel", !!l && "ss-locked-panel-raised"),
 		children: [
 			/* @__PURE__ */ t("svg", {
 				"aria-hidden": "true",
@@ -689,7 +689,7 @@ function H({ title: r, description: i, requiredPlan: a, upgradeLabel: o = "Upgra
 		children: l ? /* @__PURE__ */ n(e, { children: [/* @__PURE__ */ t("div", {
 			className: "ss-locked-preview",
 			"aria-hidden": "true",
-			ref: V,
+			ref: B,
 			children: l
 		}), /* @__PURE__ */ t("div", {
 			className: "ss-locked-scrim",
@@ -699,14 +699,14 @@ function H({ title: r, description: i, requiredPlan: a, upgradeLabel: o = "Upgra
 }
 //#endregion
 //#region src/components/Pagination/page-window.ts
-var te = 3;
-function U(e, t) {
-	let n = Math.min(te, t), r = Math.max(1, Math.min(e - 1, t - n + 1));
+var ne = 3;
+function H(e, t) {
+	let n = Math.min(ne, t), r = Math.max(1, Math.min(e - 1, t - n + 1));
 	return Array.from({ length: n }, (e, t) => r + t);
 }
 //#endregion
 //#region src/components/Pagination/Pagination.tsx
-function ne({ direction: e }) {
+function re({ direction: e }) {
 	return /* @__PURE__ */ t("svg", {
 		"aria-hidden": "true",
 		focusable: "false",
@@ -719,7 +719,7 @@ function ne({ direction: e }) {
 		})
 	});
 }
-function re({ currentPage: e, totalRecords: r, pageSize: i, onPageChange: a, label: o = "Pagination", className: s }) {
+function ie({ currentPage: e, totalRecords: r, pageSize: i, onPageChange: a, label: o = "Pagination", className: s }) {
 	let c = Math.max(1, Math.ceil(r / i)), l = ["ss-pagination"];
 	s && l.push(s);
 	let u = e <= 1, d = e >= c;
@@ -733,13 +733,13 @@ function re({ currentPage: e, totalRecords: r, pageSize: i, onPageChange: a, lab
 				"aria-label": "Previous page",
 				disabled: u,
 				onClick: () => a(e - 1),
-				children: /* @__PURE__ */ t(ne, { direction: "previous" })
+				children: /* @__PURE__ */ t(re, { direction: "previous" })
 			}),
-			(r > 0 ? U(e, c) : []).map((n) => {
+			(r > 0 ? H(e, c) : []).map((n) => {
 				let r = n === e;
 				return /* @__PURE__ */ t("button", {
 					type: "button",
-					className: B("ss-pagination-item", r && "ss-pagination-item-current"),
+					className: z("ss-pagination-item", r && "ss-pagination-item-current"),
 					"aria-label": `Page ${n}`,
 					"aria-current": r ? "page" : void 0,
 					onClick: () => {
@@ -754,42 +754,42 @@ function re({ currentPage: e, totalRecords: r, pageSize: i, onPageChange: a, lab
 				"aria-label": "Next page",
 				disabled: d,
 				onClick: () => a(e + 1),
-				children: /* @__PURE__ */ t(ne, { direction: "next" })
+				children: /* @__PURE__ */ t(re, { direction: "next" })
 			})
 		]
 	});
 }
 //#endregion
 //#region src/components/Table/Table.tsx
-function W(e, t) {
+function U(e, t) {
 	return e.value ? e.value(t) : t[e.key];
 }
-function G(e) {
+function W(e) {
 	return e == null || e === "";
 }
-function ie(e, t) {
+function ae(e, t) {
 	return typeof e == "number" && typeof t == "number" ? e - t : String(e).localeCompare(String(t), void 0, {
 		numeric: !0,
 		sensitivity: "base"
 	});
 }
-function ae(e, t, n) {
+function oe(e, t, n) {
 	let r = n === "asc" ? 1 : -1;
 	return e.map((e, t) => ({
 		row: e,
 		index: t
 	})).sort((e, n) => {
 		if (t.compare) return r * t.compare(e.row, n.row) || e.index - n.index;
-		let i = W(t, e.row), a = W(t, n.row);
-		return G(i) || G(a) ? Number(G(i)) - Number(G(a)) || e.index - n.index : r * ie(i, a) || e.index - n.index;
+		let i = U(t, e.row), a = U(t, n.row);
+		return W(i) || W(a) ? Number(W(i)) - Number(W(a)) || e.index - n.index : r * ae(i, a) || e.index - n.index;
 	}).map(({ row: e }) => e);
 }
-function oe(e, t, n) {
+function se(e, t, n) {
 	if (e.filter) return e.filter(t, n);
-	let r = W(e, t);
+	let r = U(e, t);
 	return String(r ?? "").toLowerCase().includes(n.toLowerCase());
 }
-function se(e, t) {
+function ce(e, t) {
 	return !e || e.key !== t ? {
 		key: t,
 		direction: "asc"
@@ -798,16 +798,16 @@ function se(e, t) {
 		direction: "desc"
 	} : null;
 }
-var ce = {
+var le = {
 	asc: "ascending",
 	desc: "descending"
 };
-function le({ direction: e }) {
+function ue({ direction: e }) {
 	let r = (n) => /* @__PURE__ */ t("svg", {
 		"aria-hidden": "true",
 		focusable: "false",
 		viewBox: "0 0 8.3333197 4.1666999",
-		className: B("ss-table-sort-icon", `ss-table-sort-icon-${n}`, e === (n === "up" ? "asc" : "desc") && "ss-table-sort-icon-active"),
+		className: z("ss-table-sort-icon", `ss-table-sort-icon-${n}`, e === (n === "up" ? "asc" : "desc") && "ss-table-sort-icon-active"),
 		children: /* @__PURE__ */ t("path", {
 			d: "M 0,0 4.16672,4.1667 8.33332,0 Z",
 			fill: "currentColor"
@@ -818,7 +818,7 @@ function le({ direction: e }) {
 		children: [r("up"), r("down")]
 	});
 }
-function ue(e) {
+function de(e) {
 	let [t, n] = h({
 		start: !1,
 		end: !1
@@ -842,16 +842,16 @@ function ue(e) {
 		};
 	}, [e]), t;
 }
-function de({ columns: e, rows: r, getRowKey: i, caption: a, sort: o, defaultSort: s = null, onSortChange: c, manualSort: l = !1, filters: u, groupBy: d, renderGroupHeader: f, pageSize: g, page: _, defaultPage: v = 1, onPageChange: y, totalRecords: b, empty: x, fixed: S = !1, stripes: C = "none", className: w }) {
-	let [T, E] = h(s), [D, O] = h(v), k = m(null), A = ue(k), j = o === void 0 ? T : o, M = b !== void 0, N = p(() => {
+function fe({ columns: e, rows: r, getRowKey: i, caption: a, sort: o, defaultSort: s = null, onSortChange: c, manualSort: l = !1, filters: u, groupBy: d, renderGroupHeader: f, pageSize: g, page: _, defaultPage: v = 1, onPageChange: y, totalRecords: b, empty: x, fixed: S = !1, stripes: C = "none", className: w }) {
+	let [T, E] = h(s), [D, O] = h(v), k = m(null), A = de(k), j = o === void 0 ? T : o, M = b !== void 0, N = p(() => {
 		let t = r;
 		if (u) {
-			let n = e.filter((e) => !G(u[e.key]));
-			n.length > 0 && (t = t.filter((e) => n.every((t) => oe(t, e, u[t.key]))));
+			let n = e.filter((e) => !W(u[e.key]));
+			n.length > 0 && (t = t.filter((e) => n.every((t) => se(t, e, u[t.key]))));
 		}
 		if (j && !l) {
 			let n = e.find((e) => e.key === j.key);
-			n && (t = ae(t, n, j.direction));
+			n && (t = oe(t, n, j.direction));
 		}
 		return t;
 	}, [
@@ -886,13 +886,13 @@ function de({ columns: e, rows: r, getRowKey: i, caption: a, sort: o, defaultSor
 			return n += r.length, i;
 		});
 	}, [d, L]), R = (e) => {
-		let t = se(j, e.key);
+		let t = ce(j, e.key);
 		o === void 0 && E(t), c?.(t, e.key);
-	}, z = (e) => {
+	}, te = (e) => {
 		_ === void 0 && O(e), y?.(e);
-	}, V = ["ss-table"];
-	V.push(S ? "ss-table-fixed" : "ss-table-auto"), w && V.push(w);
-	let H = (e, t) => t.align && t.align !== "start" && `${e}-${t.align}`, te = (e) => {
+	}, B = ["ss-table"];
+	B.push(S ? "ss-table-fixed" : "ss-table-auto"), w && B.push(w);
+	let V = (e, t) => t.align && t.align !== "start" && `${e}-${t.align}`, ne = (e) => {
 		if (C === "none") return "ss-table-row";
 		let t = e % 2 == 0;
 		return `ss-table-row ${(C === "surface-first" ? t : !t) ? "ss-table-row-surface" : "ss-table-row-subtle"}`;
@@ -905,17 +905,17 @@ function de({ columns: e, rows: r, getRowKey: i, caption: a, sort: o, defaultSor
 				children: [
 					/* @__PURE__ */ t("span", {
 						"aria-hidden": "true",
-						className: B("ss-table-edge ss-table-edge-start", A.start && "ss-table-edge-visible")
+						className: z("ss-table-edge ss-table-edge-start", A.start && "ss-table-edge-visible")
 					}),
 					/* @__PURE__ */ t("span", {
 						"aria-hidden": "true",
-						className: B("ss-table-edge ss-table-edge-end", A.end && "ss-table-edge-visible")
+						className: z("ss-table-edge ss-table-edge-end", A.end && "ss-table-edge-visible")
 					}),
 					/* @__PURE__ */ t("div", {
 						ref: k,
 						className: "ss-table-scroll",
 						children: /* @__PURE__ */ n("table", {
-							className: V.join(" "),
+							className: B.join(" "),
 							children: [
 								/* @__PURE__ */ t("caption", {
 									className: "ss-visually-hidden",
@@ -925,18 +925,18 @@ function de({ columns: e, rows: r, getRowKey: i, caption: a, sort: o, defaultSor
 									let r = j?.key === e.key ? j.direction : null;
 									return /* @__PURE__ */ t("th", {
 										scope: "col",
-										className: B("ss-table-th", H("ss-table-th", e)),
-										"aria-sort": e.sortable ? r ? ce[r] : "none" : void 0,
+										className: z("ss-table-th", V("ss-table-th", e)),
+										"aria-sort": e.sortable ? r ? le[r] : "none" : void 0,
 										children: e.sortable ? /* @__PURE__ */ n("button", {
 											type: "button",
-											className: B("ss-table-sort", H("ss-table-justify", e)),
+											className: z("ss-table-sort", V("ss-table-justify", e)),
 											onClick: () => R(e),
 											children: [/* @__PURE__ */ t("span", {
 												className: "ss-table-th-label",
 												children: e.header
-											}), /* @__PURE__ */ t(le, { direction: r })]
+											}), /* @__PURE__ */ t(ue, { direction: r })]
 										}) : /* @__PURE__ */ t("div", {
-											className: B("ss-table-th-content", H("ss-table-justify", e)),
+											className: z("ss-table-th-content", V("ss-table-justify", e)),
 											children: /* @__PURE__ */ t("span", {
 												className: "ss-table-th-label",
 												children: e.header
@@ -955,10 +955,10 @@ function de({ columns: e, rows: r, getRowKey: i, caption: a, sort: o, defaultSor
 								}), r.rows.map((n, a) => {
 									let o = r.start + a;
 									return /* @__PURE__ */ t("tr", {
-										className: te(o),
+										className: ne(o),
 										children: e.map((e) => /* @__PURE__ */ t("td", {
-											className: B("ss-table-td", H("ss-table-td", e)),
-											children: e.render ? e.render(n, o) : String(W(e, n) ?? "")
+											className: z("ss-table-td", V("ss-table-td", e)),
+											children: e.render ? e.render(n, o) : String(U(e, n) ?? "")
 										}, e.key))
 									}, i ? i(n, o) : o);
 								})] }, r.name ?? "__all"))
@@ -971,25 +971,25 @@ function de({ columns: e, rows: r, getRowKey: i, caption: a, sort: o, defaultSor
 				className: "ss-table-empty",
 				children: x
 			}),
-			g !== void 0 && F > 1 && /* @__PURE__ */ t(re, {
+			g !== void 0 && F > 1 && /* @__PURE__ */ t(ie, {
 				currentPage: I,
 				totalRecords: P,
 				pageSize: g,
-				onPageChange: z
+				onPageChange: te
 			})
 		]
 	});
 }
 //#endregion
 //#region src/components/Tabs/Tabs.tsx
-var fe = a(null);
-function pe(e) {
-	let t = l(fe);
+var pe = a(null);
+function me(e) {
+	let t = l(pe);
 	if (!t) throw Error(`${e} must be rendered inside <Tabs>`);
 	return t;
 }
-var me = (e) => e.replace(/[^A-Za-z0-9_-]/g, "_"), he = (e, t) => `${e}-tab-${me(t)}`, ge = (e, t) => `${e}-panel-${me(t)}`;
-function _e({ value: e, defaultValue: n = "", onValueChange: r, orientation: i = "horizontal", activation: a = "automatic", className: o, children: s }) {
+var he = (e) => e.replace(/[^A-Za-z0-9_-]/g, "_"), ge = (e, t) => `${e}-tab-${he(t)}`, _e = (e, t) => `${e}-panel-${he(t)}`;
+function ve({ value: e, defaultValue: n = "", onValueChange: r, orientation: i = "horizontal", activation: a = "automatic", className: o, children: s }) {
 	let l = d(), [u, f] = h(n), m = e ?? u, g = c((t) => {
 		e === void 0 && f(t), r?.(t);
 	}, [e, r]), _ = p(() => ({
@@ -1005,7 +1005,7 @@ function _e({ value: e, defaultValue: n = "", onValueChange: r, orientation: i =
 		i,
 		a
 	]), v = ["ss-tabs", `ss-tabs--${i}`];
-	return o && v.push(o), /* @__PURE__ */ t(fe.Provider, {
+	return o && v.push(o), /* @__PURE__ */ t(pe.Provider, {
 		value: _,
 		children: /* @__PURE__ */ t("div", {
 			className: v.join(" "),
@@ -1013,8 +1013,8 @@ function _e({ value: e, defaultValue: n = "", onValueChange: r, orientation: i =
 		})
 	});
 }
-function ve({ className: e, onKeyDown: n, ...r }) {
-	let { orientation: i, select: a, activation: o } = pe("TabList"), s = (e) => {
+function ye({ className: e, onKeyDown: n, ...r }) {
+	let { orientation: i, select: a, activation: o } = me("TabList"), s = (e) => {
 		if (n?.(e), e.defaultPrevented) return;
 		let t = Array.from(e.currentTarget.querySelectorAll("[role=\"tab\"]:not([disabled])")), r = t.indexOf(document.activeElement);
 		if (r === -1) return;
@@ -1032,15 +1032,15 @@ function ve({ className: e, onKeyDown: n, ...r }) {
 		...r
 	});
 }
-function ye({ value: e, className: n, onClick: r, disabled: i, children: a, ...o }) {
-	let s = pe("Tab"), c = s.value === e, l = ["ss-tab"];
+function be({ value: e, className: n, onClick: r, disabled: i, children: a, ...o }) {
+	let s = me("Tab"), c = s.value === e, l = ["ss-tab"];
 	return c && l.push("ss-tab--selected"), n && l.push(n), /* @__PURE__ */ t("button", {
 		type: "button",
 		role: "tab",
-		id: he(s.baseId, e),
+		id: ge(s.baseId, e),
 		"data-value": e,
 		"aria-selected": c,
-		"aria-controls": c ? ge(s.baseId, e) : void 0,
+		"aria-controls": c ? _e(s.baseId, e) : void 0,
 		tabIndex: c ? 0 : -1,
 		disabled: i,
 		className: l.join(" "),
@@ -1051,14 +1051,14 @@ function ye({ value: e, className: n, onClick: r, disabled: i, children: a, ...o
 		children: a
 	});
 }
-function be({ value: e, className: n, children: r, ...i }) {
-	let a = pe("TabPanel");
+function xe({ value: e, className: n, children: r, ...i }) {
+	let a = me("TabPanel");
 	if (a.value !== e) return null;
 	let o = ["ss-tabpanel"];
 	return n && o.push(n), /* @__PURE__ */ t("div", {
 		role: "tabpanel",
-		id: ge(a.baseId, e),
-		"aria-labelledby": he(a.baseId, e),
+		id: _e(a.baseId, e),
+		"aria-labelledby": ge(a.baseId, e),
 		tabIndex: 0,
 		className: o.join(" "),
 		...i,
@@ -1067,7 +1067,7 @@ function be({ value: e, className: n, children: r, ...i }) {
 }
 //#endregion
 //#region src/components/PageHeader/PageHeader.tsx
-function xe({ title: e, description: r, breadcrumb: i, actions: a, className: o }) {
+function Se({ title: e, description: r, breadcrumb: i, actions: a, className: o }) {
 	let s = ["ss-page-header"];
 	return o && s.push(o), /* @__PURE__ */ n("header", {
 		className: s.join(" "),
@@ -1095,12 +1095,12 @@ function xe({ title: e, description: r, breadcrumb: i, actions: a, className: o 
 }
 //#endregion
 //#region src/internal/layers.ts
-var K = [], Se = a(null), Ce = (e, t) => {
+var G = [], Ce = a(null), we = (e, t) => {
 	for (let n = e.parent; n; n = n.parent) if (n === t) return !0;
 	return !1;
 };
-function we(e, t) {
-	let n = l(Se), r = m();
+function Te(e, t) {
+	let n = l(Ce), r = m();
 	if (!r.current) {
 		let e = {
 			parent: n,
@@ -1109,33 +1109,33 @@ function we(e, t) {
 		r.current = {
 			layer: e,
 			isTop: () => {
-				if (!K.includes(e)) return !1;
-				let t = K.filter((e) => !K.some((t) => Ce(t, e)));
+				if (!G.includes(e)) return !1;
+				let t = G.filter((e) => !G.some((t) => we(t, e)));
 				return t[t.length - 1] === e;
 			},
-			owns: (t) => K.some((n) => (n === e || Ce(n, e)) && !!n.getElement()?.contains(t))
+			owns: (t) => G.some((n) => (n === e || we(n, e)) && !!n.getElement()?.contains(t))
 		};
 	}
 	r.current.layer.parent = n;
 	let { layer: i } = r.current;
 	return u(() => {
-		if (e) return K.push(i), () => {
-			K.splice(K.indexOf(i), 1);
+		if (e) return G.push(i), () => {
+			G.splice(G.indexOf(i), 1);
 		};
 	}, [e, i]), r.current;
 }
 //#endregion
 //#region src/internal/portal.ts
-function Te(e) {
+function Ee(e) {
 	return typeof document > "u" ? null : (typeof e == "function" ? e() : e) ?? document.body;
 }
-var Ee = "a[href], area[href], button:not([disabled]), input:not([disabled]):not([type=\"hidden\"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex=\"-1\"]), [contenteditable=\"true\"]";
-function q(e) {
-	return Array.from(e.querySelectorAll(Ee)).filter((e) => !e.hasAttribute("hidden") && e.getAttribute("aria-hidden") !== "true");
+var De = "a[href], area[href], button:not([disabled]), input:not([disabled]):not([type=\"hidden\"]), select:not([disabled]), textarea:not([disabled]), iframe, [tabindex]:not([tabindex=\"-1\"]), [contenteditable=\"true\"]";
+function K(e) {
+	return Array.from(e.querySelectorAll(De)).filter((e) => !e.hasAttribute("hidden") && e.getAttribute("aria-hidden") !== "true");
 }
-var De = /* @__PURE__ */ new WeakMap();
-function Oe(e) {
-	let t = e.body, n = De.get(t);
+var Oe = /* @__PURE__ */ new WeakMap();
+function ke(e) {
+	let t = e.body, n = Oe.get(t);
 	if (!n) {
 		n = {
 			count: 0,
@@ -1147,33 +1147,33 @@ function Oe(e) {
 			let n = parseFloat(e.defaultView?.getComputedStyle(t).paddingRight ?? "0") || 0;
 			t.style.paddingRight = `${n + r}px`;
 		}
-		t.style.overflow = "hidden", De.set(t, n);
+		t.style.overflow = "hidden", Oe.set(t, n);
 	}
 	n.count += 1;
 	let r = !1;
 	return () => {
 		if (r) return;
 		r = !0;
-		let e = De.get(t);
-		e && (--e.count, e.count === 0 && (t.style.overflow = e.overflow, t.style.paddingRight = e.paddingRight, De.delete(t)));
+		let e = Oe.get(t);
+		e && (--e.count, e.count === 0 && (t.style.overflow = e.overflow, t.style.paddingRight = e.paddingRight, Oe.delete(t)));
 	};
 }
 //#endregion
 //#region src/components/Modal/Modal.tsx
-function ke({ open: e, onClose: r, title: i, "aria-label": a, role: o = "dialog", container: s, initialFocusRef: c, closeOnBackdropClick: l = !0, footer: f, className: p, children: h }) {
+function Ae({ open: e, onClose: r, title: i, "aria-label": a, role: o = "dialog", container: s, initialFocusRef: c, closeOnBackdropClick: l = !0, footer: f, className: p, children: h }) {
 	let _ = d(), v = m(null), y = m(r);
 	y.current = r;
 	let b = m(c);
 	b.current = c;
-	let x = e ? Te(s) : null, S = we(!!x, v);
+	let x = e ? Ee(s) : null, S = Te(!!x, v);
 	if (u(() => {
 		if (!x) return;
 		let e = v.current;
 		if (!e) return;
-		let t = e.ownerDocument, n = t.activeElement instanceof HTMLElement ? t.activeElement : null, r = Oe(t);
-		(b.current?.current ?? q(e)[0] ?? e).focus();
+		let t = e.ownerDocument, n = t.activeElement instanceof HTMLElement ? t.activeElement : null, r = ke(t);
+		(b.current?.current ?? K(e)[0] ?? e).focus();
 		let i = (t) => {
-			S.isTop() && t.target instanceof Node && !S.owns(t.target) && (q(e)[0] ?? e).focus();
+			S.isTop() && t.target instanceof Node && !S.owns(t.target) && (K(e)[0] ?? e).focus();
 		};
 		return t.addEventListener("focusin", i), () => {
 			t.removeEventListener("focusin", i), r(), n && n.isConnected && n.focus({ preventScroll: !0 });
@@ -1188,7 +1188,7 @@ function ke({ open: e, onClose: r, title: i, "aria-label": a, role: o = "dialog"
 		if (e.key !== "Tab") return;
 		let t = v.current;
 		if (!t) return;
-		let n = q(t);
+		let n = K(t);
 		if (n.length === 0) {
 			e.preventDefault(), t.focus();
 			return;
@@ -1198,7 +1198,7 @@ function ke({ open: e, onClose: r, title: i, "aria-label": a, role: o = "dialog"
 	}, w = (e) => {
 		S.isTop() && l && e.target === e.currentTarget && y.current();
 	}, T = ["ss-modal"];
-	return p && T.push(p), g(/* @__PURE__ */ t(Se.Provider, {
+	return p && T.push(p), g(/* @__PURE__ */ t(Ce.Provider, {
 		value: S.layer,
 		children: /* @__PURE__ */ t("div", {
 			className: "ss-modal-backdrop",
@@ -1233,15 +1233,15 @@ function ke({ open: e, onClose: r, title: i, "aria-label": a, role: o = "dialog"
 }
 //#endregion
 //#region src/components/Toast/toast-context.ts
-var Ae = a(null);
-function je() {
-	let e = l(Ae);
+var je = a(null);
+function Me() {
+	let e = l(je);
 	if (!e) throw Error("useToast must be used inside <ToastProvider>");
 	return e;
 }
 //#endregion
 //#region src/components/Toast/Toast.tsx
-function Me({ toast: e, duration: r, dismissLabel: i, onDismiss: a }) {
+function Ne({ toast: e, duration: r, dismissLabel: i, onDismiss: a }) {
 	let [o, s] = h(!1), c = m(r), l = m(!1), d = m(!1);
 	u(() => {
 		if (r <= 0 || o) return;
@@ -1291,17 +1291,17 @@ function Me({ toast: e, duration: r, dismissLabel: i, onDismiss: a }) {
 		})]
 	});
 }
-var Ne = 0;
-function Pe({ container: e, defaultDuration: r = 5e3, max: i = 5, dismissLabel: a = "Dismiss notification", children: o }) {
+var Pe = 0;
+function Fe({ container: e, defaultDuration: r = 5e3, max: i = 5, dismissLabel: a = "Dismiss notification", children: o }) {
 	let [s, l] = h([]), [d, f] = h(null);
 	u(() => {
-		f(Te(e));
+		f(Ee(e));
 	}, [e]);
 	let m = c((e) => {
 		l((t) => t.filter((t) => t.id !== e));
 	}, []), _ = c(() => l([]), []), v = c((e) => {
-		Ne += 1;
-		let t = `ss-toast-${Ne}`;
+		Pe += 1;
+		let t = `ss-toast-${Pe}`;
 		return l((n) => [...n, {
 			...e,
 			id: t
@@ -1314,13 +1314,13 @@ function Pe({ container: e, defaultDuration: r = 5e3, max: i = 5, dismissLabel: 
 		v,
 		m,
 		_
-	]), b = s.filter((e) => (e.politeness ?? (e.tone === "error" ? "assertive" : "polite")) === "polite"), x = s.filter((e) => !b.includes(e)), S = (e) => /* @__PURE__ */ t(Me, {
+	]), b = s.filter((e) => (e.politeness ?? (e.tone === "error" ? "assertive" : "polite")) === "polite"), x = s.filter((e) => !b.includes(e)), S = (e) => /* @__PURE__ */ t(Ne, {
 		toast: e,
 		duration: e.duration ?? r,
 		dismissLabel: a,
 		onDismiss: m
 	}, e.id);
-	return /* @__PURE__ */ n(Ae.Provider, {
+	return /* @__PURE__ */ n(je.Provider, {
 		value: y,
 		children: [o, d ? g(/* @__PURE__ */ n("div", {
 			className: "ss-toast-viewport",
@@ -1342,14 +1342,14 @@ function Pe({ container: e, defaultDuration: r = 5e3, max: i = 5, dismissLabel: 
 }
 //#endregion
 //#region src/components/Chat/Chat.tsx
-function Fe(e, t) {
+function Ie(e, t) {
 	let n = e instanceof Date ? e : new Date(e);
 	return Number.isNaN(n.getTime()) ? "" : n.toLocaleTimeString(t, {
 		hour: "2-digit",
 		minute: "2-digit"
 	});
 }
-function Ie({ role: e, text: r, timestamp: i, author: a, locale: o, className: s }) {
+function Le({ role: e, text: r, timestamp: i, author: a, locale: o, className: s }) {
 	let c = ["ss-chat-bubble", `ss-chat-bubble--${e}`];
 	s && c.push(s);
 	let l = i === void 0 ? null : new Date(i), u = l !== null && !Number.isNaN(l.getTime());
@@ -1367,12 +1367,12 @@ function Ie({ role: e, text: r, timestamp: i, author: a, locale: o, className: s
 			u && i !== void 0 ? /* @__PURE__ */ t("time", {
 				className: "ss-chat-time",
 				dateTime: l.toISOString(),
-				children: Fe(i, o)
+				children: Ie(i, o)
 			}) : null
 		]
 	});
 }
-function Le({ label: e = "Assistant is typing", className: n }) {
+function Re({ label: e = "Assistant is typing", className: n }) {
 	let [r, i] = h(0);
 	u(() => {
 		if (typeof window.matchMedia == "function" && window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
@@ -1398,7 +1398,7 @@ function Le({ label: e = "Assistant is typing", className: n }) {
 		}, e))
 	});
 }
-function Re({ messages: e, typing: r = !1, label: i = "Conversation", userLabel: a = "You", assistantLabel: o = "MarSel", typingLabel: s = `${o} is typing`, locale: c, className: l }) {
+function ze({ messages: e, typing: r = !1, label: i = "Conversation", userLabel: a = "You", assistantLabel: o = "MarSel", typingLabel: s = `${o} is typing`, locale: c, className: l }) {
 	let d = m(null), f = m(!0);
 	u(() => {
 		let e = d.current;
@@ -1417,23 +1417,23 @@ function Re({ messages: e, typing: r = !1, label: i = "Conversation", userLabel:
 			let t = e.currentTarget;
 			f.current = t.scrollHeight - t.scrollTop - t.clientHeight < 24;
 		},
-		children: [e.map((e) => /* @__PURE__ */ t(Ie, {
+		children: [e.map((e) => /* @__PURE__ */ t(Le, {
 			role: e.role,
 			text: e.text,
 			timestamp: e.timestamp,
 			author: e.role === "user" ? a : o,
 			locale: c
-		}, e.id)), r ? /* @__PURE__ */ t(Le, { label: s }) : null]
+		}, e.id)), r ? /* @__PURE__ */ t(Re, { label: s }) : null]
 	});
 }
 //#endregion
 //#region src/components/Popover/Popover.tsx
-var ze = typeof document > "u" ? u : f;
-function Be({ open: e, onClose: n, anchorRef: r, placement: i = "bottom-start", offset: a = 4, matchAnchorWidth: o = !1, container: s, role: c = "dialog", "aria-label": l, "aria-labelledby": d, id: f, autoFocus: p = !0, returnFocus: h = !0, className: _, children: v }) {
+var Be = typeof document > "u" ? u : f;
+function Ve({ open: e, onClose: n, anchorRef: r, placement: i = "bottom-start", offset: a = 4, matchAnchorWidth: o = !1, container: s, role: c = "dialog", "aria-label": l, "aria-labelledby": d, id: f, autoFocus: p = !0, returnFocus: h = !0, className: _, children: v }) {
 	let y = m(null), b = m(n);
 	b.current = n;
-	let x = m(!1), S = e ? Te(s) : null, C = we(!!S, y);
-	if (ze(() => {
+	let x = m(!1), S = e ? Ee(s) : null, C = Te(!!S, y);
+	if (Be(() => {
 		let e = y.current, t = r.current;
 		if (!S || !e || !t) return;
 		let n = e.ownerDocument.defaultView ?? window, s = () => {
@@ -1463,7 +1463,7 @@ function Be({ open: e, onClose: n, anchorRef: r, placement: i = "bottom-start", 
 		let e = y.current;
 		if (!S || !e) return;
 		let t = r.current, n = e.ownerDocument, i = n.activeElement instanceof HTMLElement && n.activeElement !== n.body ? n.activeElement : null;
-		x.current = !1, p && (q(e)[0] ?? e).focus({ preventScroll: !0 });
+		x.current = !1, p && (K(e)[0] ?? e).focus({ preventScroll: !0 });
 		let a = (e) => {
 			let n = e.target;
 			!n || C.owns(n) || t?.contains(n) || b.current();
@@ -1490,13 +1490,13 @@ function Be({ open: e, onClose: n, anchorRef: r, placement: i = "bottom-start", 
 		if (e.key !== "Tab" || e.defaultPrevented) return;
 		let t = y.current, n = r.current;
 		if (!t || !n) return;
-		let i = q(t), a = t.ownerDocument.activeElement;
+		let i = K(t), a = t.ownerDocument.activeElement;
 		if (!(e.shiftKey ? a === t || a === i[0] : a === t || a === i[i.length - 1])) return;
 		e.preventDefault();
-		let o = q(C.layer.parent?.getElement() ?? t.ownerDocument.body).filter((e) => !t.contains(e)), s = o.indexOf(n), c = e.shiftKey ? n : o[s + 1] ?? (C.layer.parent ? o[0] : void 0) ?? n;
+		let o = K(C.layer.parent?.getElement() ?? t.ownerDocument.body).filter((e) => !t.contains(e)), s = o.indexOf(n), c = e.shiftKey ? n : o[s + 1] ?? (C.layer.parent ? o[0] : void 0) ?? n;
 		b.current(), c.focus({ preventScroll: !0 });
 	}, T = ["ss-popover"];
-	return _ && T.push(_), g(/* @__PURE__ */ t(Se.Provider, {
+	return _ && T.push(_), g(/* @__PURE__ */ t(Ce.Provider, {
 		value: C.layer,
 		children: /* @__PURE__ */ t("div", {
 			ref: y,
@@ -1513,8 +1513,8 @@ function Be({ open: e, onClose: n, anchorRef: r, placement: i = "bottom-start", 
 }
 //#endregion
 //#region src/components/Menu/Menu.tsx
-var Ve = a(null), He = (e) => Array.from(e.querySelectorAll("[role=\"menuitem\"]:not([aria-disabled=\"true\"])"));
-function Ue({ label: r, "aria-label": i, children: a, placement: o = "bottom-start", offset: s, matchButtonWidth: l, container: f, onOpenChange: p, className: g, menuClassName: _, popoverClassName: v }) {
+var He = a(null), Ue = (e) => Array.from(e.querySelectorAll("[role=\"menuitem\"]:not([aria-disabled=\"true\"])"));
+function We({ label: r, "aria-label": i, children: a, placement: o = "bottom-start", offset: s, matchButtonWidth: l, container: f, onOpenChange: p, className: g, menuClassName: _, popoverClassName: v }) {
 	let y = d(), b = d(), x = m(null), S = m(null), [C, w] = h(!1), T = m(p);
 	T.current = p;
 	let E = c((e) => {
@@ -1527,13 +1527,13 @@ function Ue({ label: r, "aria-label": i, children: a, placement: o = "bottom-sta
 	};
 	u(() => {
 		if (!C || !S.current) return;
-		let e = He(S.current);
+		let e = Ue(S.current);
 		(D === "last" ? e[e.length - 1] : e[0])?.focus();
 	}, [C, D]), u(() => () => window.clearTimeout(k.current.timer), []);
 	let M = (e) => {
 		e.key === "ArrowDown" ? (e.preventDefault(), j("first")) : e.key === "ArrowUp" && (e.preventDefault(), j("last"));
 	}, N = (e) => {
-		let t = He(e.currentTarget);
+		let t = Ue(e.currentTarget);
 		if (t.length === 0) return;
 		let n = t.indexOf(document.activeElement), r;
 		if (e.key === "ArrowDown") r = t[(n + 1) % t.length];
@@ -1572,7 +1572,7 @@ function Ue({ label: r, "aria-label": i, children: a, placement: o = "bottom-sta
 		onClick: () => C ? A() : j("first"),
 		onKeyDown: M,
 		children: r
-	}), /* @__PURE__ */ t(Be, {
+	}), /* @__PURE__ */ t(Ve, {
 		open: C,
 		onClose: A,
 		anchorRef: x,
@@ -1583,7 +1583,7 @@ function Ue({ label: r, "aria-label": i, children: a, placement: o = "bottom-sta
 		role: "none",
 		autoFocus: !1,
 		className: v,
-		children: /* @__PURE__ */ t(Ve.Provider, {
+		children: /* @__PURE__ */ t(He.Provider, {
 			value: { close: A },
 			children: /* @__PURE__ */ t("div", {
 				ref: S,
@@ -1598,8 +1598,8 @@ function Ue({ label: r, "aria-label": i, children: a, placement: o = "bottom-sta
 		})
 	})] });
 }
-function We({ onSelect: e, disabled: n, className: r, children: i, render: a }) {
-	let o = l(Ve);
+function Ge({ onSelect: e, disabled: n, className: r, children: i, render: a }) {
+	let o = l(He);
 	if (!o) throw Error("MenuItem must be rendered inside <Menu>");
 	let s = ["ss-menu-item"];
 	n && s.push("ss-menu-item--disabled"), r && s.push(r);
@@ -1629,7 +1629,7 @@ function We({ onSelect: e, disabled: n, className: r, children: i, render: a }) 
 }
 //#endregion
 //#region src/components/Accordion/Accordion.tsx
-function Ge({ title: e, headingLevel: r = 2, children: i, collapsedLabel: a = "Read more", expandedLabel: o = "Read less", defaultExpanded: s = !1, className: c }) {
+function Ke({ title: e, headingLevel: r = 2, children: i, collapsedLabel: a = "Read more", expandedLabel: o = "Read less", defaultExpanded: s = !1, className: c }) {
 	let [l, u] = h(s), f = d(), p = `h${r}`, m = ["ss-accordion"];
 	return c && m.push(c), /* @__PURE__ */ n("div", {
 		className: m.join(" "),
@@ -1675,7 +1675,7 @@ function Ge({ title: e, headingLevel: r = 2, children: i, collapsedLabel: a = "R
 }
 //#endregion
 //#region src/components/ColoredIcon/ColoredIcon.tsx
-function Ke({ icon: e, size: n = "sm", color: r = "violet-400", className: i }) {
+function qe({ icon: e, size: n = "sm", color: r = "violet-400", className: i }) {
 	let a = ["ss-colored-icon", `ss-colored-icon--${n}`];
 	return i && a.push(i), /* @__PURE__ */ t("span", {
 		className: a.join(" "),
@@ -1689,7 +1689,7 @@ function Ke({ icon: e, size: n = "sm", color: r = "violet-400", className: i }) 
 }
 //#endregion
 //#region src/components/ContactBadge/ContactBadge.tsx
-function qe({ icon: e, label: r, text: i, className: a }) {
+function Je({ icon: e, label: r, text: i, className: a }) {
 	let o = ["ss-contact-badge"];
 	return a && o.push(a), /* @__PURE__ */ n("div", {
 		className: o.join(" "),
@@ -1710,7 +1710,7 @@ function qe({ icon: e, label: r, text: i, className: a }) {
 }
 //#endregion
 //#region src/components/LabeledStack/LabeledStack.tsx
-function Je({ values: e, colors: r, tones: i, renderValueFns: a = [], className: o }) {
+function Ye({ values: e, colors: r, tones: i, renderValueFns: a = [], className: o }) {
 	let s = ["ss-labeled-stack"];
 	return o && s.push(o), /* @__PURE__ */ t("div", {
 		className: s.join(" "),
@@ -1726,7 +1726,7 @@ function Je({ values: e, colors: r, tones: i, renderValueFns: a = [], className:
 }
 //#endregion
 //#region src/components/FileDropzone/FileDropzone.tsx
-function Ye(e) {
+function Xe(e) {
 	return /* @__PURE__ */ t("svg", {
 		viewBox: "0 0 20 20",
 		...e,
@@ -1736,20 +1736,20 @@ function Ye(e) {
 		})
 	});
 }
-var Xe = (e) => e?.[0];
-function Ze({ description: e, file: r, onFileSelect: i, onRemove: a, accept: o, error: s, warning: c, size: l = "default", browseLabel: u = "Upload from computer", removeLabel: f = "Remove file", id: p, className: g }) {
+var Ze = (e) => e?.[0];
+function Qe({ description: e, file: r, onFileSelect: i, onRemove: a, accept: o, error: s, warning: c, size: l = "default", browseLabel: u = "Upload from computer", removeLabel: f = "Remove file", id: p, className: g }) {
 	let _ = d(), v = p ?? _, y = `${v}-error`, b = `${v}-warning`, x = m(null), [S, C] = h(!1), [w, T] = h(!1), E = (e) => {
 		e.preventDefault(), e.stopPropagation();
 	}, D = (e) => {
 		E(e), C(!1);
-		let t = Xe(e.dataTransfer?.files);
+		let t = Ze(e.dataTransfer?.files);
 		t && i(t);
 	}, O = (e) => {
 		E(e), C(!0);
 	}, k = (e) => {
 		E(e), C(!1);
 	}, A = (e) => {
-		let t = Xe(e.target.files);
+		let t = Ze(e.target.files);
 		t && i(t);
 	}, j = () => {
 		a(), x.current && (x.current.value = "");
@@ -1766,7 +1766,7 @@ function Ze({ description: e, file: r, onFileSelect: i, onRemove: a, accept: o, 
 			onDragOver: O,
 			onDragLeave: k,
 			children: [
-				/* @__PURE__ */ t(Ke, { icon: Ye }),
+				/* @__PURE__ */ t(qe, { icon: Xe }),
 				/* @__PURE__ */ t("div", {
 					className: "ss-dropzone-description",
 					children: e
@@ -1850,7 +1850,7 @@ function Ze({ description: e, file: r, onFileSelect: i, onRemove: a, accept: o, 
 }
 //#endregion
 //#region src/components/Textarea/Textarea.tsx
-var Qe = o(function({ label: e, hint: r, error: i, className: a, id: o, required: s, "aria-describedby": c, ...l }, u) {
+var $e = o(function({ label: e, hint: r, error: i, className: a, id: o, required: s, "aria-describedby": c, ...l }, u) {
 	let f = d(), p = o ?? f, m = `${p}-hint`, h = `${p}-error`, g = !!i, _ = [
 		c,
 		r ? m : void 0,
@@ -1890,7 +1890,7 @@ var Qe = o(function({ label: e, hint: r, error: i, className: a, id: o, required
 			})
 		]
 	});
-}), $e = o(function({ label: e, variant: r = "primary", Icon: i, className: a, value: o, checked: s, disabled: c, ...l }, u) {
+}), et = o(function({ label: e, variant: r = "primary", Icon: i, className: a, value: o, checked: s, disabled: c, ...l }, u) {
 	let d = ["ss-radio-tab", `ss-radio-tab--${r}`];
 	s && d.push("ss-radio-tab--checked"), c && d.push("ss-radio-tab--disabled"), a && d.push(a);
 	let f = ["ss-radio-tab-face", `ss-radio-tab-face--${r}`];
@@ -1912,10 +1912,10 @@ var Qe = o(function({ label: e, hint: r, error: i, className: a, id: o, required
 			}), e ?? o]
 		})]
 	});
-}), et = a(null);
-function tt({ name: e, legend: r, value: i, onValueChange: a, disabled: o, className: s, children: c, ...l }) {
+}), tt = a(null);
+function nt({ name: e, legend: r, value: i, onValueChange: a, disabled: o, className: s, children: c, ...l }) {
 	let u = d(), f = s ? `ss-radio-group ${s}` : "ss-radio-group";
-	return /* @__PURE__ */ t(et.Provider, {
+	return /* @__PURE__ */ t(tt.Provider, {
 		value: {
 			name: e ?? u,
 			value: i,
@@ -1933,8 +1933,8 @@ function tt({ name: e, legend: r, value: i, onValueChange: a, disabled: o, class
 		})
 	});
 }
-var nt = o(function({ label: e, className: r, disabled: i, value: a, checked: o, onChange: s, name: c, ...u }, d) {
-	let f = l(et), p = i ?? f?.disabled, m = ["ss-radio-row"];
+var rt = o(function({ label: e, className: r, disabled: i, value: a, checked: o, onChange: s, name: c, ...u }, d) {
+	let f = l(tt), p = i ?? f?.disabled, m = ["ss-radio-row"];
 	p && m.push("ss-radio-row--disabled"), r && m.push(r);
 	let h = f !== null && typeof a == "string";
 	return /* @__PURE__ */ n("label", {
@@ -1956,19 +1956,19 @@ var nt = o(function({ label: e, className: r, disabled: i, value: a, checked: o,
 			children: e
 		})]
 	});
-}), rt = {
+}), it = {
 	ok: "OK",
 	warning: "Warning",
 	stop: "Stop"
-}, it = {
+}, at = {
 	ok: "M4 8.5l3 3 5-6",
 	warning: "M8 4v5m0 3v.01",
 	stop: "M4.5 4.5l7 7m0-7l-7 7"
 };
-function at({ level: e, label: r, value: i, className: a, ...o }) {
+function ot({ level: e, label: r, value: i, className: a, ...o }) {
 	let s = i != null && i !== "";
 	return /* @__PURE__ */ n("span", {
-		className: B("ss-status-chip", `ss-status-chip--${e}`, a),
+		className: z("ss-status-chip", `ss-status-chip--${e}`, a),
 		...o,
 		children: [
 			/* @__PURE__ */ t("svg", {
@@ -1977,10 +1977,10 @@ function at({ level: e, label: r, value: i, className: a, ...o }) {
 				width: "14",
 				height: "14",
 				role: "img",
-				"aria-label": rt[e],
+				"aria-label": it[e],
 				focusable: "false",
 				children: /* @__PURE__ */ t("path", {
-					d: it[e],
+					d: at[e],
 					fill: "none",
 					stroke: "currentColor",
 					strokeWidth: "2",
@@ -2001,12 +2001,12 @@ function at({ level: e, label: r, value: i, className: a, ...o }) {
 }
 //#endregion
 //#region src/internal/format.ts
-var ot = "en-US";
-function J(e) {
-	return new Intl.NumberFormat(ot, { maximumFractionDigits: 1 }).format(e);
+var st = "en-US";
+function q(e) {
+	return new Intl.NumberFormat(st, { maximumFractionDigits: 1 }).format(e);
 }
-function st(e, t = 1) {
-	return `${new Intl.NumberFormat(ot, { maximumFractionDigits: t }).format(e * 100)}%`;
+function J(e, t = 1) {
+	return `${new Intl.NumberFormat(st, { maximumFractionDigits: t }).format(e * 100)}%`;
 }
 function ct(e) {
 	let t = Math.max(0, Math.round(e));
@@ -2014,12 +2014,12 @@ function ct(e) {
 }
 function lt(e, t) {
 	try {
-		return new Intl.NumberFormat(ot, {
+		return new Intl.NumberFormat(st, {
 			style: "currency",
 			currency: t
 		}).format(e);
 	} catch {
-		return `${J(e)} ${t}`;
+		return `${q(e)} ${t}`;
 	}
 }
 function ut(e) {
@@ -2028,17 +2028,22 @@ function ut(e) {
 function Y(e, t) {
 	return typeof e != "number" || typeof t != "number" || !Number.isFinite(e) || !Number.isFinite(t) || t === 0 ? null : (e - t) / t;
 }
+function dt(e, t) {
+	if (!e || !t) return null;
+	let n = Object.keys(e), r = Object.keys(t);
+	return n.length !== 1 || r.length !== 1 || n[0] !== r[0] ? null : Y(e[n[0]], t[r[0]]);
+}
 //#endregion
 //#region src/components/KpiTile/KpiTile.tsx
-function dt(e, t) {
+function ft(e, t) {
 	if (e == null) return ["—"];
 	if (t === "money" && typeof e == "object") {
 		let t = ut(e);
 		return t.length > 0 ? t : ["—"];
 	}
-	return typeof e == "number" ? t === "percent" ? [st(e)] : t === "duration" ? [ct(e)] : [J(e)] : [typeof e == "string" ? e : "—"];
+	return typeof e == "number" ? t === "percent" ? [J(e)] : t === "duration" ? [ct(e)] : [q(e)] : [typeof e == "string" ? e : "—"];
 }
-function ft({ delta: e }) {
+function pt({ delta: e }) {
 	if (typeof e != "number" || !Number.isFinite(e)) return null;
 	let r = e > 0 ? "up" : e < 0 ? "down" : "flat", i = e > 0 ? "+" : e < 0 ? "−" : "", a = {
 		up: "up",
@@ -2046,7 +2051,7 @@ function ft({ delta: e }) {
 		flat: "unchanged"
 	}[r];
 	return /* @__PURE__ */ n("span", {
-		className: B("ss-kpi-delta", `ss-kpi-delta--${r}`),
+		className: z("ss-kpi-delta", `ss-kpi-delta--${r}`),
 		children: [
 			/* @__PURE__ */ t("span", {
 				"aria-hidden": "true",
@@ -2057,7 +2062,7 @@ function ft({ delta: e }) {
 					flat: "▬"
 				}[r]
 			}),
-			/* @__PURE__ */ n("span", { children: [i, st(Math.abs(e), 1)] }),
+			/* @__PURE__ */ n("span", { children: [i, J(Math.abs(e), 1)] }),
 			/* @__PURE__ */ n("span", {
 				className: "ss-visually-hidden",
 				children: [
@@ -2070,7 +2075,7 @@ function ft({ delta: e }) {
 	});
 }
 function X({ label: r, value: i, format: a = "number", delta: o, href: s, locked: c = !1, sample: l = !1, className: u }) {
-	let d = l && i != null, f = !c && !l, p = f || d ? dt(i, a) : [], m = /* @__PURE__ */ n(e, { children: [
+	let d = l && i != null, f = !c && !l, p = f || d ? ft(i, a) : [], m = /* @__PURE__ */ n(e, { children: [
 		/* @__PURE__ */ t("span", {
 			className: "ss-kpi-label",
 			children: r
@@ -2103,10 +2108,10 @@ function X({ label: r, value: i, format: a = "number", delta: o, href: s, locked
 				children: "Locked on your plan"
 			})]
 		}),
-		f && /* @__PURE__ */ t(ft, { delta: o })
-	] }), h = B("ss-kpi", c && "ss-kpi--locked", l && "ss-kpi--sample", u);
+		f && /* @__PURE__ */ t(pt, { delta: o })
+	] }), h = z("ss-kpi", c && "ss-kpi--locked", l && "ss-kpi--sample", u);
 	return s && f ? /* @__PURE__ */ t("a", {
-		className: B(h, "ss-kpi--link"),
+		className: z(h, "ss-kpi--link"),
 		href: s,
 		children: m
 	}) : /* @__PURE__ */ t("div", {
@@ -2116,8 +2121,8 @@ function X({ label: r, value: i, format: a = "number", delta: o, href: s, locked
 }
 //#endregion
 //#region src/components/Box/Box.tsx
-function pt({ title: e, description: n, requiredPlan: r, upgradeHref: i, onUpgrade: a, headingLevel: o = 3, children: s }) {
-	return /* @__PURE__ */ t(H, {
+function mt({ title: e, description: n, requiredPlan: r, upgradeHref: i, onUpgrade: a, headingLevel: o = 3, children: s }) {
+	return /* @__PURE__ */ t(V, {
 		title: e,
 		description: n,
 		requiredPlan: r,
@@ -2151,14 +2156,14 @@ function Z({ title: e, state: r = "ready", href: i, linkLabel: a = "View details
 	}) : r === "no_pixel" ? /* @__PURE__ */ t("p", {
 		className: "ss-box-message",
 		children: l
-	}) : r === "locked" ? /* @__PURE__ */ t(H, {
+	}) : r === "locked" ? /* @__PURE__ */ t(V, {
 		title: e,
 		description: u,
 		requiredPlan: f,
 		upgradeHref: p,
 		onUpgrade: m,
 		headingLevel: 5
-	}) : /* @__PURE__ */ t(pt, {
+	}) : /* @__PURE__ */ t(mt, {
 		title: e,
 		description: u,
 		requiredPlan: f,
@@ -2167,7 +2172,7 @@ function Z({ title: e, state: r = "ready", href: i, linkLabel: a = "View details
 		headingLevel: 5,
 		children: s
 	}), /* @__PURE__ */ n("section", {
-		className: B("ss-box", `ss-box--${r}`, g),
+		className: z("ss-box", `ss-box--${r}`, g),
 		"aria-labelledby": _,
 		"data-state": r,
 		children: [/* @__PURE__ */ n("div", {
@@ -2185,7 +2190,7 @@ function Z({ title: e, state: r = "ready", href: i, linkLabel: a = "View details
 }
 //#endregion
 //#region src/components/Charts/series.ts
-var mt = [
+var ht = [
 	"violet-400",
 	"blue-500",
 	"teal-400",
@@ -2196,26 +2201,26 @@ var mt = [
 	"gray-400"
 ];
 function Q(e, t) {
-	return t ?? y(mt[e % mt.length]);
+	return t ?? y(ht[e % ht.length]);
 }
 //#endregion
 //#region src/components/Charts/PieChart.tsx
-var ht = 40, gt = 2 * Math.PI * ht;
-function _t({ slices: e, description: r, size: i = 140, emptyText: a = "No data", className: o }) {
+var gt = 40, _t = 2 * Math.PI * gt;
+function vt({ slices: e, description: r, size: i = 140, emptyText: a = "No data", className: o }) {
 	let s = e.filter((e) => Number.isFinite(e.value) && e.value > 0), c = s.reduce((e, t) => e + t.value, 0);
 	if (c <= 0) return /* @__PURE__ */ t("p", {
 		className: "ss-pie-empty",
 		children: a
 	});
 	let l = 0, u = s.map((e, t) => {
-		let n = e.value / c * gt, r = {
+		let n = e.value / c * _t, r = {
 			slice: e,
 			length: n,
 			offset: l,
 			color: Q(t, e.color)
 		};
 		return l += n, r;
-	}), d = r ?? u.map((e) => `${e.slice.label} ${st(e.slice.value / c, 0)}`).join(", ");
+	}), d = r ?? u.map((e) => `${e.slice.label} ${J(e.slice.value / c, 0)}`).join(", ");
 	return /* @__PURE__ */ n("div", {
 		className: ["ss-pie", o].filter(Boolean).join(" "),
 		children: [/* @__PURE__ */ t("svg", {
@@ -2230,11 +2235,11 @@ function _t({ slices: e, description: r, size: i = 140, emptyText: a = "No data"
 				children: u.map((e) => /* @__PURE__ */ t("circle", {
 					cx: "50",
 					cy: "50",
-					r: ht,
+					r: gt,
 					fill: "none",
 					stroke: e.color,
 					strokeWidth: "18",
-					strokeDasharray: `${e.length} ${gt - e.length}`,
+					strokeDasharray: `${e.length} ${_t - e.length}`,
 					strokeDashoffset: -e.offset
 				}, e.slice.key))
 			})
@@ -2254,11 +2259,11 @@ function _t({ slices: e, description: r, size: i = 140, emptyText: a = "No data"
 					}),
 					/* @__PURE__ */ n("span", {
 						className: "ss-pie-legend-value",
-						children: [st(e.slice.value / c, 0), /* @__PURE__ */ n("span", {
+						children: [J(e.slice.value / c, 0), /* @__PURE__ */ n("span", {
 							className: "ss-visually-hidden",
 							children: [
 								" (",
-								J(e.slice.value),
+								q(e.slice.value),
 								")"
 							]
 						})]
@@ -2301,9 +2306,9 @@ function $({ items: e, maxItems: r = 5, emptyText: i = "No data", color: a, clas
 					}),
 					/* @__PURE__ */ n("span", {
 						className: "ss-barlist-value",
-						children: [J(e.value), /* @__PURE__ */ n("span", {
+						children: [q(e.value), /* @__PURE__ */ n("span", {
 							className: "ss-barlist-share",
-							children: [" ", st(r, 0)]
+							children: [" ", J(r, 0)]
 						})]
 					})
 				]
@@ -2313,7 +2318,7 @@ function $({ items: e, maxItems: r = 5, emptyText: i = "No data", color: a, clas
 }
 //#endregion
 //#region src/components/Charts/StackedBars.tsx
-function vt({ rows: e, kinds: r, emptyText: i = "No data", className: a }) {
+function yt({ rows: e, kinds: r, emptyText: i = "No data", className: a }) {
 	let o = e.map((e) => r.reduce((t, n) => t + Math.max(0, e.values[n.key] ?? 0), 0)), s = Math.max(0, ...o);
 	return s <= 0 ? /* @__PURE__ */ t("p", {
 		className: "ss-stacked-empty",
@@ -2333,7 +2338,7 @@ function vt({ rows: e, kinds: r, emptyText: i = "No data", className: a }) {
 		}), /* @__PURE__ */ t("ul", {
 			className: "ss-stacked-rows",
 			children: e.map((e, i) => {
-				let a = o[i] ?? 0, c = r.filter((t) => (e.values[t.key] ?? 0) > 0).map((t) => `${t.label} ${J(e.values[t.key] ?? 0)}`).join(", ");
+				let a = o[i] ?? 0, c = r.filter((t) => (e.values[t.key] ?? 0) > 0).map((t) => `${t.label} ${q(e.values[t.key] ?? 0)}`).join(", ");
 				return /* @__PURE__ */ n("li", {
 					className: "ss-stacked-row",
 					children: [
@@ -2359,7 +2364,7 @@ function vt({ rows: e, kinds: r, emptyText: i = "No data", className: a }) {
 						}),
 						/* @__PURE__ */ t("span", {
 							className: "ss-stacked-total",
-							children: J(a)
+							children: q(a)
 						})
 					]
 				}, e.key);
@@ -2369,33 +2374,33 @@ function vt({ rows: e, kinds: r, emptyText: i = "No data", className: a }) {
 }
 //#endregion
 //#region src/components/Charts/LineChart.tsx
-var yt = 300, bt = 6;
-function xt(e, t, n, r) {
+var bt = 300, xt = 6;
+function St(e, t, n, r) {
 	let i = n - 12;
 	return e.map((e, n) => {
-		let a = r <= 1 ? yt / 2 : bt + n / (r - 1) * 288, o = bt + i - Math.max(0, e.value) / t * i;
+		let a = r <= 1 ? bt / 2 : xt + n / (r - 1) * 288, o = xt + i - Math.max(0, e.value) / t * i;
 		return `${n === 0 ? "M" : "L"}${a.toFixed(1)} ${o.toFixed(1)}`;
 	}).join(" ");
 }
-function St({ current: e, previous: r, currentLabel: i = "This period", previousLabel: a = "Previous period", height: o = 120, emptyText: s = "No data", className: c }) {
+function Ct({ current: e, previous: r, currentLabel: i = "This period", previousLabel: a = "Previous period", height: o = 120, emptyText: s = "No data", className: c }) {
 	let l = [...e, ...r ?? []].filter((e) => Number.isFinite(e.value));
 	if (e.length === 0 || l.every((e) => e.value <= 0)) return /* @__PURE__ */ t("p", {
 		className: "ss-line-empty",
 		children: s
 	});
-	let u = Math.max(...l.map((e) => e.value)), d = Math.max(e.length, r?.length ?? 0), f = `${i}: ${J(e.reduce((e, t) => e + t.value, 0))} over ${e.length} days${r ? `, ${a}: ${J(r.reduce((e, t) => e + t.value, 0))}` : ""}`;
+	let u = Math.max(...l.map((e) => e.value)), d = Math.max(e.length, r?.length ?? 0), f = `${i}: ${q(e.reduce((e, t) => e + t.value, 0))} over ${e.length} days${r ? `, ${a}: ${q(r.reduce((e, t) => e + t.value, 0))}` : ""}`;
 	return /* @__PURE__ */ n("div", {
 		className: ["ss-line", c].filter(Boolean).join(" "),
 		children: [/* @__PURE__ */ n("svg", {
 			className: "ss-line-svg",
-			viewBox: `0 0 ${yt} ${o}`,
+			viewBox: `0 0 ${bt} ${o}`,
 			preserveAspectRatio: "none",
 			width: "100%",
 			height: o,
 			role: "img",
 			"aria-label": f,
 			children: [r && r.length > 0 && /* @__PURE__ */ t("path", {
-				d: xt(r, u, o, d),
+				d: St(r, u, o, d),
 				fill: "none",
 				stroke: Q(7),
 				strokeWidth: "1.5",
@@ -2403,7 +2408,7 @@ function St({ current: e, previous: r, currentLabel: i = "This period", previous
 				vectorEffect: "non-scaling-stroke",
 				"data-series": "previous"
 			}), /* @__PURE__ */ t("path", {
-				d: xt(e, u, o, d),
+				d: St(e, u, o, d),
 				fill: "none",
 				stroke: Q(0),
 				strokeWidth: "2",
@@ -2432,7 +2437,7 @@ function St({ current: e, previous: r, currentLabel: i = "This period", previous
 }
 //#endregion
 //#region src/components/PeriodPicker/period.ts
-var Ct = [
+var wt = [
 	"today",
 	"this_week",
 	"this_month",
@@ -2440,7 +2445,7 @@ var Ct = [
 	"last_3_months",
 	"last_12_months",
 	"custom"
-], wt = {
+], Tt = {
 	today: "Today",
 	this_week: "This week",
 	this_month: "This month",
@@ -2448,17 +2453,17 @@ var Ct = [
 	last_3_months: "Last 3 months",
 	last_12_months: "Last 12 months",
 	custom: "Custom period"
-}, Tt = (e) => e.toISOString().slice(0, 10);
-function Et(e) {
+}, Et = (e) => e.toISOString().slice(0, 10);
+function Dt(e) {
 	let t = new Date(Date.UTC(e.getUTCFullYear(), e.getUTCMonth(), e.getUTCDate()));
 	return t.setUTCDate(t.getUTCDate() - (t.getUTCDay() + 6) % 7), t;
 }
-function Dt(e, t = /* @__PURE__ */ new Date()) {
+function Ot(e, t = /* @__PURE__ */ new Date()) {
 	switch (e.choice) {
 		case "this_week": return {
 			period: "custom",
-			from: Tt(Et(t)),
-			to: Tt(t)
+			from: Et(Dt(t)),
+			to: Et(t)
 		};
 		case "custom": return {
 			period: "custom",
@@ -2468,20 +2473,20 @@ function Dt(e, t = /* @__PURE__ */ new Date()) {
 		default: return { period: e.choice };
 	}
 }
-var Ot = (e) => e.choice !== "custom" || !!e.from && !!e.to && e.from <= e.to;
+var kt = (e) => e.choice !== "custom" || !!e.from && !!e.to && e.from <= e.to;
 //#endregion
 //#region src/components/PeriodPicker/PeriodPicker.tsx
-function kt({ value: e, onChange: r, label: i = "Period", className: a }) {
-	let o = !Ot(e);
+function At({ value: e, onChange: r, label: i = "Period", className: a }) {
+	let o = !kt(e);
 	return /* @__PURE__ */ n("div", {
 		className: ["ss-period", a].filter(Boolean).join(" "),
 		children: [/* @__PURE__ */ t(C, {
 			size: "sm",
 			label: i,
 			value: e.choice,
-			options: Ct.map((e) => ({
+			options: wt.map((e) => ({
 				value: e,
-				label: wt[e]
+				label: Tt[e]
 			})),
 			onChange: (t) => r({
 				...e,
@@ -2513,8 +2518,17 @@ function kt({ value: e, onChange: r, label: i = "Period", className: a }) {
 	});
 }
 //#endregion
+//#region src/components/ManagerDashboard/reasons.ts
+var jt = {
+	store_not_found: "Add your site to see this.",
+	pixel_not_enabled: "Turn on the Pixel for your site to see this."
+};
+function Mt(e) {
+	return e === void 0 ? void 0 : jt[e];
+}
+//#endregion
 //#region src/components/ManagerDashboard/ManagerDashboard.tsx
-var At = [
+var Nt = [
 	{
 		key: "human",
 		label: "Human (active buyer)",
@@ -2540,22 +2554,70 @@ var At = [
 		label: "Bad bot",
 		color: "var(--ss-color-red-500)"
 	}
-], jt = (e) => typeof e == "object" && !!e && "state" in e;
-function Mt(e) {
-	return e == null ? { state: "empty" } : jt(e) ? e.state === "no_pixel" ? {
+], Pt = (e) => typeof e == "object" && !!e && "state" in e;
+function Ft(e) {
+	if (e == null) return { state: "empty" };
+	if (!Pt(e)) return { state: "ready" };
+	let t = Mt(e.reason);
+	return e.state === "no_pixel" ? {
 		state: "no_pixel",
-		reason: e.reason
+		reason: t
 	} : e.state === "locked" ? {
 		state: "locked",
-		reason: e.reason
+		reason: t
 	} : {
 		state: "empty",
-		reason: e.reason
-	} : { state: "ready" };
+		reason: t
+	};
 }
-var Nt = (e) => e === "unattributed" ? "Unattributed" : e.replace(/_/g, " ");
-function Pt({ section: e, href: r }) {
-	let { state: i, reason: a } = Mt(e), o = jt(e) || !e ? {} : e, s = o.comparison, c = At.map((e) => ({
+var It = (e) => e === "unattributed" ? "Unattributed" : e.replace(/_/g, " "), Lt = (e) => e ?? "–", Rt = (e) => {
+	let t = e ? ut(e) : [];
+	return t.length > 0 ? t.join(", ") : "–";
+}, zt = [
+	{
+		key: "channel",
+		header: "Channel",
+		render: (e) => It(e.channel),
+		compare: (e, t) => e.channel.localeCompare(t.channel),
+		sortable: !0
+	},
+	{
+		key: "visitors",
+		header: "Visitors",
+		align: "end",
+		render: (e) => Lt(typeof e.visitors == "number" ? q(e.visitors) : null),
+		sortable: !0
+	},
+	{
+		key: "orders",
+		header: "Completed orders",
+		align: "end",
+		render: (e) => q(e.orders),
+		sortable: !0
+	},
+	{
+		key: "conversion",
+		header: "Conversion",
+		align: "end",
+		render: (e) => Lt(typeof e.conversion == "number" ? J(e.conversion) : null),
+		sortable: !0
+	},
+	{
+		key: "aov",
+		header: "AOV",
+		align: "end",
+		render: (e) => Rt(e.aov)
+	},
+	{
+		key: "abandoned",
+		header: "Abandoned carts",
+		align: "end",
+		render: (e) => Lt(typeof e.abandoned == "number" ? q(e.abandoned) : null),
+		sortable: !0
+	}
+];
+function Bt({ section: e, href: r }) {
+	let { state: i, reason: a } = Ft(e), o = Pt(e) || !e ? {} : e, s = o.comparison, c = Nt.map((e) => ({
 		key: e.key,
 		label: e.label,
 		color: e.color,
@@ -2601,15 +2663,15 @@ function Pt({ section: e, href: r }) {
 					/* @__PURE__ */ n("div", { children: [/* @__PURE__ */ t("h4", {
 						className: "ss-manager-sub",
 						children: "By kind of visitor"
-					}), /* @__PURE__ */ t(_t, { slices: c })] }),
+					}), /* @__PURE__ */ t(vt, { slices: c })] }),
 					/* @__PURE__ */ n("div", { children: [/* @__PURE__ */ t("h4", {
 						className: "ss-manager-sub",
 						children: "By channel"
-					}), /* @__PURE__ */ t(vt, {
-						kinds: At,
+					}), /* @__PURE__ */ t(yt, {
+						kinds: Nt,
 						rows: (o.channels ?? []).map((e) => ({
 							key: e.channel,
-							label: Nt(e.channel),
+							label: It(e.channel),
 							values: e.by_class ?? {}
 						}))
 					})] }),
@@ -2634,8 +2696,8 @@ function Pt({ section: e, href: r }) {
 		})
 	});
 }
-function Ft({ section: e, href: r }) {
-	let { state: i, reason: a } = Mt(e), o = jt(e) || !e ? {} : e, s = o.comparison, c = (e) => o.locked?.includes(e) ?? !1, l = i === "ready" && (o.total ?? 0) === 0 ? "empty" : i;
+function Vt({ section: e, href: r }) {
+	let { state: i, reason: a } = Ft(e), o = Pt(e) || !e ? {} : e, s = o.comparison, c = (e) => o.locked?.includes(e) ?? !1, l = i === "ready" && (o.total ?? 0) === 0 ? "empty" : i;
 	return /* @__PURE__ */ t("div", {
 		className: "ss-manager-row",
 		"data-row": "orders",
@@ -2679,13 +2741,15 @@ function Ft({ section: e, href: r }) {
 						label: "Average order value",
 						value: o.aov,
 						format: "money",
-						locked: c("aov")
+						locked: c("aov"),
+						delta: dt(o.aov, s?.aov)
 					}),
 					/* @__PURE__ */ t(X, {
 						label: "Revenue",
 						value: o.revenue,
 						format: "money",
-						locked: c("revenue")
+						locked: c("revenue"),
+						delta: dt(o.revenue, s?.revenue)
 					})
 				]
 			}), /* @__PURE__ */ n("div", {
@@ -2693,11 +2757,13 @@ function Ft({ section: e, href: r }) {
 				children: [/* @__PURE__ */ n("div", { children: [/* @__PURE__ */ t("h4", {
 					className: "ss-manager-sub",
 					children: "Orders by channel"
-				}), /* @__PURE__ */ t($, { items: (o.channels ?? []).map((e) => ({
-					key: e.channel,
-					label: Nt(e.channel),
-					value: e.orders
-				})) })] }), /* @__PURE__ */ n("div", { children: [/* @__PURE__ */ t("h4", {
+				}), /* @__PURE__ */ t(fe, {
+					caption: "Orders by channel",
+					columns: zt,
+					rows: o.channels ?? [],
+					getRowKey: (e) => e.channel,
+					empty: "No orders by channel yet."
+				})] }), /* @__PURE__ */ n("div", { children: [/* @__PURE__ */ t("h4", {
 					className: "ss-manager-sub",
 					children: "Top products"
 				}), /* @__PURE__ */ t($, {
@@ -2712,8 +2778,8 @@ function Ft({ section: e, href: r }) {
 		})
 	});
 }
-function It({ section: r, href: i, onUpgrade: a, upgradeHref: o }) {
-	let s = Mt(r), c = jt(r) || !r ? {} : r, l = s.state;
+function Ht({ section: r, href: i, onUpgrade: a, upgradeHref: o }) {
+	let s = Ft(r), c = Pt(r) || !r ? {} : r, l = s.state;
 	l === "ready" && (c.sample ? l = "sample-blurred" : c.locked ? l = "locked" : (c.verified_customers ?? 0) === 0 && !(c.top_segments?.length ?? 0) && (l = "empty"));
 	let u = (e, t) => (e ?? []).map((e, n) => ({
 		key: `${e[t] ?? e.label ?? n}`,
@@ -2788,7 +2854,7 @@ function It({ section: r, href: i, onUpgrade: a, upgradeHref: o }) {
 							children: "Health signals"
 						}),
 						/* @__PURE__ */ t($, { items: f }),
-						d && /* @__PURE__ */ t(_t, {
+						d && /* @__PURE__ */ t(vt, {
 							size: 100,
 							slices: [
 								{
@@ -2817,8 +2883,8 @@ function It({ section: r, href: i, onUpgrade: a, upgradeHref: o }) {
 		})
 	});
 }
-function Lt({ section: e, href: r, onUpgrade: i, upgradeHref: a }) {
-	let { state: o, reason: s } = Mt(e), c = jt(e) || !e ? {} : e, l = c.comparison, u = (e) => c.locked?.includes(e) ?? !1, d = c.connected, f = !!d?.google || !!d?.meta || !!c.budget;
+function Ut({ section: e, href: r, onUpgrade: i, upgradeHref: a }) {
+	let { state: o, reason: s } = Ft(e), c = Pt(e) || !e ? {} : e, l = c.comparison, u = (e) => c.locked?.includes(e) ?? !1, d = c.connected, f = !!d?.google || !!d?.meta || !!c.budget;
 	return /* @__PURE__ */ t("div", {
 		className: "ss-manager-row",
 		"data-row": "advertising",
@@ -2837,7 +2903,8 @@ function Lt({ section: e, href: r, onUpgrade: i, upgradeHref: a }) {
 						label: "Ad spend",
 						value: c.spend,
 						format: "money",
-						locked: u("spend")
+						locked: u("spend"),
+						delta: dt(c.spend, l?.spend)
 					}),
 					/* @__PURE__ */ t(X, {
 						label: "Impressions",
@@ -2861,13 +2928,15 @@ function Lt({ section: e, href: r, onUpgrade: i, upgradeHref: a }) {
 						label: "Revenue",
 						value: c.revenue,
 						format: "money",
-						locked: u("revenue")
+						locked: u("revenue"),
+						delta: dt(c.revenue, l?.revenue)
 					}),
 					/* @__PURE__ */ t(X, {
-						label: "Other marketing spend",
+						label: "Other marketing spend (this period)",
 						value: c.other_spend,
 						format: "money",
-						locked: u("other_spend")
+						locked: u("other_spend"),
+						delta: dt(c.other_spend, l?.other_spend)
 					})
 				]
 			}), /* @__PURE__ */ n("p", {
@@ -2884,8 +2953,8 @@ function Lt({ section: e, href: r, onUpgrade: i, upgradeHref: a }) {
 		})
 	});
 }
-function Rt({ section: e }) {
-	return !e || jt(e) ? null : /* @__PURE__ */ t("div", {
+function Wt({ section: e }) {
+	return !e || Pt(e) ? null : /* @__PURE__ */ t("div", {
 		className: "ss-manager-row",
 		"data-row": "store",
 		children: /* @__PURE__ */ t(Z, {
@@ -2915,7 +2984,7 @@ function Rt({ section: e }) {
 		})
 	});
 }
-function zt({ data: r, period: i, onPeriodChange: a, loading: o = !1, error: s, onRetry: c, hrefs: l, onUpgrade: u, upgradeHref: d, actions: f, showStore: p = !1, sections: m, className: h }) {
+function Gt({ data: r, period: i, onPeriodChange: a, loading: o = !1, error: s, onRetry: c, hrefs: l, onUpgrade: u, upgradeHref: d, actions: f, showStore: p = !1, sections: m, className: h }) {
 	let g = r?.range, _ = (e) => m ? m.includes(e) : e !== "store" || p;
 	return /* @__PURE__ */ n("div", {
 		className: ["ss-manager", h].filter(Boolean).join(" "),
@@ -2923,7 +2992,7 @@ function zt({ data: r, period: i, onPeriodChange: a, loading: o = !1, error: s, 
 			/* @__PURE__ */ n("div", {
 				className: "ss-manager-toolbar",
 				children: [
-					/* @__PURE__ */ t(kt, {
+					/* @__PURE__ */ t(At, {
 						value: i,
 						onChange: a
 					}),
@@ -2954,32 +3023,32 @@ function zt({ data: r, period: i, onPeriodChange: a, loading: o = !1, error: s, 
 				})]
 			}),
 			r && /* @__PURE__ */ n(e, { children: [
-				_("traffic") && /* @__PURE__ */ t(Pt, {
+				_("traffic") && /* @__PURE__ */ t(Bt, {
 					section: r.traffic,
 					href: l?.traffic
 				}),
-				_("orders") && /* @__PURE__ */ t(Ft, {
+				_("orders") && /* @__PURE__ */ t(Vt, {
 					section: r.orders,
 					href: l?.orders
 				}),
-				_("audience") && /* @__PURE__ */ t(It, {
+				_("audience") && /* @__PURE__ */ t(Ht, {
 					section: r.audience,
 					href: l?.audience,
 					onUpgrade: u,
 					upgradeHref: d
 				}),
-				_("advertising") && /* @__PURE__ */ t(Lt, {
+				_("advertising") && /* @__PURE__ */ t(Ut, {
 					section: r.advertising,
 					href: l?.advertising,
 					onUpgrade: u,
 					upgradeHref: d
 				}),
-				_("store") && /* @__PURE__ */ t(Rt, { section: r.store })
+				_("store") && /* @__PURE__ */ t(Wt, { section: r.store })
 			] })
 		]
 	});
 }
 //#endregion
-export { Ge as Accordion, A as Badge, $ as BarList, Z as Box, _ as Button, M as Card, F as ChartFrame, Ie as ChatBubble, Re as ChatThread, w as Checkbox, Ke as ColoredIcon, qe as ContactBadge, ee as DEFAULT_LEVEL_NAMES, L as DEFAULT_LEVEL_THRESHOLDS, I as EmptyState, Ze as FileDropzone, O as InfoIcon, S as Input, X as KpiTile, Je as LabeledStack, z as LevelIndicator, St as LineChart, pt as LockedPreview, H as LockedSection, zt as ManagerDashboard, Ue as Menu, We as MenuItem, ke as Modal, Ct as PERIOD_CHOICES, wt as PERIOD_LABELS, xe as PageHeader, re as Pagination, kt as PeriodPicker, _t as PieChart, Be as Popover, nt as Radio, tt as RadioGroup, C as Select, P as Spinner, vt as StackedBars, at as StatusChip, T as Switch, ye as Tab, ve as TabList, be as TabPanel, $e as TabRadio, de as Table, _e as Tabs, Qe as Textarea, Pe as ToastProvider, E as Tooltip, Le as TypingIndicator, Y as deltaRatio, R as getLevel, Et as mondayOf, U as pageWindow, v as paletteColors, x as paletteValue, y as paletteVar, Ot as periodIsValid, Dt as periodToQuery, b as tokenValue, je as useToast };
+export { Ke as Accordion, A as Badge, $ as BarList, Z as Box, _ as Button, M as Card, F as ChartFrame, Le as ChatBubble, ze as ChatThread, w as Checkbox, qe as ColoredIcon, Je as ContactBadge, ee as DEFAULT_LEVEL_NAMES, L as DEFAULT_LEVEL_THRESHOLDS, I as EmptyState, Qe as FileDropzone, O as InfoIcon, S as Input, X as KpiTile, Ye as LabeledStack, te as LevelIndicator, Ct as LineChart, mt as LockedPreview, V as LockedSection, Gt as ManagerDashboard, We as Menu, Ge as MenuItem, Ae as Modal, wt as PERIOD_CHOICES, Tt as PERIOD_LABELS, Se as PageHeader, ie as Pagination, At as PeriodPicker, vt as PieChart, Ve as Popover, rt as Radio, nt as RadioGroup, C as Select, P as Spinner, yt as StackedBars, ot as StatusChip, T as Switch, be as Tab, ye as TabList, xe as TabPanel, et as TabRadio, fe as Table, ve as Tabs, $e as Textarea, Fe as ToastProvider, E as Tooltip, Re as TypingIndicator, Y as deltaRatio, R as getLevel, Dt as mondayOf, H as pageWindow, v as paletteColors, x as paletteValue, y as paletteVar, kt as periodIsValid, Ot as periodToQuery, Mt as reasonText, b as tokenValue, Me as useToast };
 
 //# sourceMappingURL=index.js.map

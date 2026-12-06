@@ -1,6 +1,6 @@
 {
   "name": "@socialscore/plugin-core",
-  "version": "0.5.0",
+  "version": "0.5.1",
   "description": "Shared SocialScore UI and logic for the WooCommerce and Shopify plugins: API client, store dashboard, Check panel and settings.",
   "type": "module",
   "license": "GPL-2.0-or-later",
@@ -38,7 +38,7 @@
     "react-dom": ">=18.2.0"
   },
   "devDependencies": {
-    "@socialscore/ui": "0.1.0",
+    "@socialscore/ui": "0.1.1",
     "@testing-library/jest-dom": "^6.9.1",
     "@testing-library/react": "^16.3.3",
     "@types/react": "^18.2.15",
