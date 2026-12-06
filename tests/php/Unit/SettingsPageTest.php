@@ -17,6 +17,7 @@ class SettingsPageTest extends TestCase {
 		Functions\when( 'current_user_can' )->justReturn( true );
 		Functions\when( 'wp_kses_post' )->returnArg();
 		Functions\when( 'wp_kses' )->returnArg();
+		Functions\when( 'wp_kses_allowed_html' )->justReturn( array() );
 		Functions\when( 'esc_textarea' )->alias( fn( $t ) => htmlspecialchars( (string) $t, ENT_QUOTES ) );
 		Functions\when( 'number_format_i18n' )->alias( fn( $n ) => number_format( (float) $n, 0, '.', ',' ) );
 		Functions\when( 'wc_get_orders' )->justReturn( array() );

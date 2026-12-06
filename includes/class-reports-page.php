@@ -239,7 +239,7 @@ class Reports_Page {
 	}
 
 	/**
-	 * What this server caught without JavaScript, for the last 30 days.
+	 * What this server caught without JavaScript, for the last 30 days: AI agents and known bots.
 	 *
 	 * @return string
 	 */
@@ -247,10 +247,79 @@ class Reports_Page {
 		$totals = Bot_Stats::totals( 30 );
 		$labels = self::class_labels();
 		$html   = '<table class="widefat striped"><thead><tr><th>' . esc_html__( 'Seen by this server', 'socialscore' ) . '</th><th>' . esc_html__( 'Requests, last 30 days', 'socialscore' ) . '</th></tr></thead><tbody>';
-		foreach ( $totals as $class => $n ) {
-			$html .= '<tr><td>' . esc_html( $labels[ $class ] ) . '</td><td>' . esc_html( self::num( $n ) ) . '</td></tr>';
+		foreach ( array( Bot_Detector::AI_AGENT, Bot_Detector::INFO_BOT ) as $class ) {
+			$html .= '<tr><td>' . esc_html( $labels[ $class ] ) . '</td><td>' . esc_html( self::num( $totals[ $class ] ?? 0 ) ) . '</td></tr>';
 		}
 		return $html . '</tbody></table><p class="description">' . esc_html__( 'Counted from the headers of each request, with no cookie and no JavaScript. These are requests, not visitors.', 'socialscore' ) . '</p>';
+	}
+
+	/**
+	 * The bad-bot box: Pixel sessions and orders of the period, requests this server saw in 30 days, the store's mode,
+	 * and the other bots in a detail.
+	 *
+	 * @param  array|\WP_Error $by_class The report grouped by class, or the error of fetching it.
+	 * @return string
+	 */
+	public static function bad_bots_html( $by_class ) {
+		$sessions = 0;
+		$orders   = 0;
+		$total    = 0;
+		$found    = false;
+		$series   = is_array( $by_class ) && is_array( $by_class['series'] ?? null ) ? $by_class['series'] : array();
+		foreach ( $series as $row ) {
+			if ( ! is_array( $row ) || ! isset( $row['key'] ) || ! is_string( $row['key'] ) ) {
+				continue;
+			}
+			$total += max( 0, (int) ( $row['sessions'] ?? 0 ) );
+			if ( Bot_Detector::BAD_BOT === $row['key'] ) {
+				$found     = true;
+				$sessions += max( 0, (int) ( $row['sessions'] ?? 0 ) );
+				$orders   += max( 0, (int) ( $row['orders'] ?? 0 ) );
+			}
+		}
+		$totals = Bot_Stats::totals( 30 );
+		$modes  = Settings_Page::mode_labels();
+		$mode   = Bot_Guard::store_mode();
+
+		if ( $found && $sessions > 0 ) {
+			$percent = $total > 0 ? (int) round( $sessions * 100 / $total ) : 0;
+			$html    = '<p>' . esc_html(
+				sprintf(
+					/* translators: 1: bad-bot sessions, 2: share of sessions in percent, 3: orders from them. */
+					__( 'In the selected period: %1$s sessions of bad bots (%2$s%% of all sessions) and %3$s orders from them.', 'socialscore' ),
+					self::num( $sessions ),
+					$percent,
+					self::num( $orders )
+				)
+			) . '</p>';
+		} else {
+			$html = '<p>' . esc_html__( 'In the selected period: no bad-bot sessions were counted (0 sessions, 0 orders).', 'socialscore' ) . '</p>';
+		}
+		$html .= '<p>' . esc_html(
+			sprintf(
+				/* translators: %s: number of requests. */
+				__( 'Bad-bot requests seen by this server, last 30 days: %s', 'socialscore' ),
+				self::num( $totals[ Bot_Detector::BAD_BOT ] ?? 0 )
+			)
+		) . '</p>';
+		$html .= '<p>' . esc_html__( 'What the store does with a bad bot:', 'socialscore' ) . ' <strong>' . esc_html( $modes[ $mode ] ?? $mode ) . '</strong></p>';
+		$html .= '<details><summary>' . esc_html__( 'Other bots seen by this server', 'socialscore' ) . '</summary>' . self::server_html() . '</details>';
+		return $html;
+	}
+
+	/**
+	 * The tags the bad-bot box may print: what a post may hold, plus the detail and its summary.
+	 *
+	 * @return array
+	 */
+	private static function bad_bots_allowed_html() {
+		return array_merge(
+			wp_kses_allowed_html( 'post' ),
+			array(
+				'details' => array( 'open' => true ),
+				'summary' => array(),
+			)
+		);
 	}
 
 	/**
@@ -512,7 +581,7 @@ class Reports_Page {
 		}
 
 		echo '<section class="socialscore-card"><h2>' . esc_html__( 'Bad bots', 'socialscore' ) . '</h2>';
-		echo wp_kses_post( self::server_html() );
+		echo wp_kses( self::bad_bots_html( $by_class ), self::bad_bots_allowed_html() );
 		echo '<p><a href="' . esc_url( admin_url( 'admin.php?page=' . Settings_Page::SLUG ) ) . '">' . esc_html__( 'Choose what to do with a bad bot in Settings', 'socialscore' ) . '</a></p></section>';
 
 		echo '<section class="socialscore-card"><h2>' . esc_html__( 'Warnings', 'socialscore' ) . '</h2>' . wp_kses_post( self::warnings_html() ) . '</section>';
