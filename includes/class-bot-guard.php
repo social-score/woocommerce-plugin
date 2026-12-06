@@ -473,7 +473,7 @@ class Bot_Guard {
 	}
 
 	/**
-	 * The mode of the store, for this request.
+	 * The mode of the store.
 	 *
 	 * @return string
 	 */

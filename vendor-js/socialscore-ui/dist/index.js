@@ -2606,9 +2606,7 @@ var It = (e) => e === "unattributed" ? "Unattributed" : e.replace(/_/g, " "), Lt
 		key: "aov",
 		header: "AOV",
 		align: "end",
-		render: (e) => Rt(e.aov),
-		compare: (e, t) => (Object.values(e.aov ?? {})[0] ?? 0) - (Object.values(t.aov ?? {})[0] ?? 0),
-		sortable: !0
+		render: (e) => Rt(e.aov)
 	},
 	{
 		key: "abandoned",

@@ -264,7 +264,6 @@ class Reports_Page {
 		$sessions = 0;
 		$orders   = 0;
 		$total    = 0;
-		$found    = false;
 		$series   = is_array( $by_class ) && is_array( $by_class['series'] ?? null ) ? $by_class['series'] : array();
 		foreach ( $series as $row ) {
 			if ( ! is_array( $row ) || ! isset( $row['key'] ) || ! is_string( $row['key'] ) ) {
@@ -272,7 +271,6 @@ class Reports_Page {
 			}
 			$total += max( 0, (int) ( $row['sessions'] ?? 0 ) );
 			if ( Bot_Detector::BAD_BOT === $row['key'] ) {
-				$found     = true;
 				$sessions += max( 0, (int) ( $row['sessions'] ?? 0 ) );
 				$orders   += max( 0, (int) ( $row['orders'] ?? 0 ) );
 			}
@@ -281,7 +279,7 @@ class Reports_Page {
 		$modes  = Settings_Page::mode_labels();
 		$mode   = Bot_Guard::store_mode();
 
-		if ( $found && $sessions > 0 ) {
+		if ( $sessions > 0 ) {
 			$percent = $total > 0 ? (int) round( $sessions * 100 / $total ) : 0;
 			$html    = '<p>' . esc_html(
 				sprintf(
@@ -302,7 +300,7 @@ class Reports_Page {
 				self::num( $totals[ Bot_Detector::BAD_BOT ] ?? 0 )
 			)
 		) . '</p>';
-		$html .= '<p>' . esc_html__( 'What the store does with a bad bot:', 'socialscore' ) . ' <strong>' . esc_html( $modes[ $mode ] ?? $mode ) . '</strong></p>';
+		$html .= '<p>' . esc_html__( 'What the store does with a bad bot:', 'socialscore' ) . ' <strong>' . esc_html( $modes[ $mode ] ) . '</strong></p>';
 		$html .= '<details><summary>' . esc_html__( 'Other bots seen by this server', 'socialscore' ) . '</summary>' . self::server_html() . '</details>';
 		return $html;
 	}
