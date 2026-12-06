@@ -5,7 +5,7 @@ Requires at least: 6.4
 Tested up to: 7.1
 Requires PHP: 7.4
 WC requires at least: 8.0
-Stable tag: 0.3.0
+Stable tag: 0.3.1
 License: GPLv2 or later
 License URI: https://www.gnu.org/licenses/gpl-2.0.html
 
@@ -79,6 +79,13 @@ The `manage_woocommerce` capability (Shop manager and Administrator).
 
 == Changelog ==
 
+= 0.3.1 =
+* Dashboard Orders box: a table per channel with visitors, completed orders, conversion, average order value and abandoned carts.
+* Dashboard money figures show the change against the previous period (when both periods are in one currency).
+* Agentic commerce report: the Bad bots card shows bad bots first; AI agents and known bots are in a detail below.
+* Customer profile says Digital Signals; the manual setting names the Explore full profile button.
+* Boxes that cannot be shown explain why in plain words.
+
 = 0.3.0 =
 * New SocialScore menu: Dashboard, Traffic, Orders, Audience, Checks, Reports and Settings. Disconnect is on Settings only.
 * Order box shows the visit before a check (human or bot, pages, source, device) and status chips after it.
@@ -98,6 +105,9 @@ The `manage_woocommerce` capability (Shop manager and Administrator).
 * First release: connect, dashboard, check panel, order and customer sync, automatic checks, labels, personal data export and erase.
 
 == Upgrade Notice ==
+
+= 0.3.1 =
+Orders per channel on the dashboard and a clearer Bad bots report.
 
 = 0.3.0 =
 New SocialScore menu, order box and customer profile; Disconnect moved to Settings.
